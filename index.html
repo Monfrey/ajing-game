@@ -1896,6 +1896,20 @@ html.boot-member #membersPage [data-panel="social"][hidden]{display:block!import
 /* publicação aberta: tempo no canto superior da foto, como na grade */
 .post-view .post:not(.compact) .post-head .post-time{margin-left:auto;flex:none;align-self:flex-start;font-size:.72rem;color:rgba(255,255,255,.92);text-shadow:0 1px 2px rgba(0,0,0,.45);line-height:1.6}
 .post-view .post:not(.compact) .post-owner-actions{margin-left:8px}
+
+/* Juntar espécies */
+.sp-merge-card{width:min(520px,100%)}
+.sp-merge-body{display:grid;gap:12px;padding:16px}
+.sp-merge-body .hint{margin:0}
+.sp-merge-summary{margin:0;padding:10px 12px;border-left:3px solid var(--accent);background:var(--ds-soft,var(--surface-2));font-size:.9rem;line-height:1.45}
+.sp-merge-summary:empty{display:none}
+
+/* Espécie fora da lista (só administradores): nome em vermelho, toque para juntar */
+.species-tag.sp-orphan{color:#c81e1e!important;background:color-mix(in srgb,#e02424 10%,var(--surface))!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,#e02424 45%,transparent);cursor:pointer}
+:root[data-theme="dark"] .species-tag.sp-orphan{color:#ff8a8a!important}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .species-tag.sp-orphan{color:#ff8a8a!important}}
+.sp-orphan-count{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid color-mix(in srgb,#e02424 45%,transparent);border-radius:999px;background:color-mix(in srgb,#e02424 8%,var(--surface));color:#c81e1e;font:inherit;font-size:.84rem;font-weight:700;cursor:pointer}
+.sp-orphan-count[hidden]{display:none}
 </style>
 <script>
 (() => {
@@ -2339,7 +2353,7 @@ html.boot-member #membersPage [data-panel="social"][hidden]{display:block!import
             <div class="admin-box" data-admin-panel="species" hidden>
               <div class="box-head sp-head">
                 <p class="box-desc">Espécies disponíveis para publicação no Social Fish e a pontuação de cada uma no ranking. Alterar a pontuação recalcula o ranking de todas as publicações daquela espécie.</p>
-                <div class="form-actions"><button class="btn btn-ghost" id="spTemplateBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Planilha modelo</button><button class="btn btn-primary" id="spImportBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Importar planilha</button><button class="btn btn-ghost" id="spExportBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Exportar planilha</button><button class="btn btn-danger" id="spClearBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Limpar lista</button></div>
+                <div class="form-actions"><button class="btn btn-ghost" id="spTemplateBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Planilha modelo</button><button class="btn btn-primary" id="spImportBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Importar planilha</button><button class="btn btn-ghost" id="spExportBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Exportar planilha</button><button class="btn btn-ghost" id="spMergeBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v5a4 4 0 0 0 4 4h4"/><path d="M18 4v5a4 4 0 0 1-4 4"/><path d="M12 13v7M9 17l3 3 3-3"/></svg>Juntar espécies</button><button class="sp-orphan-count" id="spOrphanCount" type="button" hidden></button><button class="btn btn-danger" id="spClearBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Limpar lista</button></div>
                 <div class="sp-clear-panel" id="spClearPanel" hidden role="group" aria-labelledby="spClearTitle">
                   <h4 id="spClearTitle">Limpar a lista completa de espécies?</h4>
                   <p>Todas as <b id="spClearCount">0</b> espécies serão removidas do site. As publicações continuam no feed, com o nome e os pontos que tinham.</p>
@@ -2648,6 +2662,19 @@ html.boot-member #membersPage [data-panel="social"][hidden]{display:block!import
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
 </button>
 
+<div class="modal" id="spMergeModal" aria-hidden="true">
+  <div class="modal-card sp-merge-card" role="dialog" aria-modal="true" aria-labelledby="spMergeTitle">
+    <div class="modal-head"><strong id="spMergeTitle">Juntar espécies</strong> <button class="icon-btn" id="spMergeClose" type="button" aria-label="Fechar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="sp-merge-body">
+      <p class="hint">Todas as publicações da espécie de origem passam para a espécie de destino, com o nome e a pontuação dela. Use para corrigir espécies removidas da lista, renomeadas ou duplicadas.</p>
+      <div class="field"><label for="spMergeFrom">Espécie de origem</label><select id="spMergeFrom"></select></div>
+      <div class="field"><label for="spMergeTo">Juntar com (destino)</label><select id="spMergeTo"></select></div>
+      <p class="sp-merge-summary" id="spMergeSummary" aria-live="polite"></p>
+      <p class="form-error" id="spMergeError" role="alert"></p>
+      <div class="form-actions"><button class="btn btn-primary" id="spMergeGo" type="button">Juntar espécies</button><button class="btn btn-ghost" id="spMergeCancel" type="button">Cancelar</button></div>
+    </div>
+  </div>
+</div>
 <div class="modal" id="postModal" aria-hidden="true">
   <div class="modal-card post-card" role="dialog" aria-modal="true" aria-labelledby="postTitle">
     <div class="modal-head"><strong id="postTitle">Nova publicação</strong>
@@ -4411,7 +4438,7 @@ startupDone = true;
           ? `<div class="post-media-wrap"><button class="post-photo" type="button" data-open-post="${esc(p.id)}" aria-label="Abrir publicação de ${esc(name)}: ${esc(p.speciesName)}${isPostScored(p) ? ', ' + ptsLabel(postPoints(p)) : ''}"><img ${postImgAttrs(p, 'thumb')} alt="${alt}" loading="lazy">${isPostScored(p) ? `<span class="post-points-badge${catchNote(p) ? ' reduced' : ''}" aria-hidden="true">+${ptsLabel(postPoints(p))}${catchNote(p) ? ` · ${Math.round(catchInfo(p).factor * 100)}%` : ''}</span>` : ''}</button>${likeButton}</div>`
           : `<div class="post-media-wrap"><div class="post-photo"><img ${postImgAttrs(p, 'full')} alt="${alt}"></div>${likeButton}</div>`}
         <div class="post-body">
-          <div class="pb-row"><span class="species-tag has-score-fish">${esc(p.speciesName)}</span></div>
+          <div class="pb-row"><span class="species-tag has-score-fish${isOrphanSpecies(p) ? ' sp-orphan' : ''}"${isOrphanSpecies(p) ? ` data-merge-sp="${esc(p.speciesId)}" role="button" tabindex="0" title="Espécie fora da lista · toque para juntar"` : ''}>${esc(p.speciesName)}</span></div>
           <div class="post-meta-row"><span class="score-fish ${scoreStatus}" role="img" aria-label="${scoreLabel}" title="${scoreLabel}">${fishIcon}</span>${p.captureDate ? `<small class="capture-date">${captureDateShort(p.captureDate)}</small>` : ''}</div>
           ${!compact && p.caption ? `<p class="caption"><b>${esc(name)}</b> ${esc(p.caption)}</p>` : ''}
           ${!compact && isPostScored(p) ? `<span class="post-points-detail${catchNote(p) ? ' reduced' : ''}"${catchNote(p) ? ` title="${esc(catchNote(p))} (de ${ptsLabel(basePoints(p))})"` : ''}>+${ptsLabel(postPoints(p))}${catchNote(p) ? ` · ${Math.round(catchInfo(p).factor * 100)}%` : ''}</span>` : ''}
@@ -4476,7 +4503,7 @@ startupDone = true;
   });
   const feedSignature = (p, pointsByUser) => {
     const profile = readProfileOf(p.user), account = getUsers().find(u => u.username === p.user), level = levelInfo(pointsByUser.get(p.user) || 0).cur;
-    return [p.id, p.user, p.photo, p.photoV, p.speciesName, p.speciesId, p.place, p.created, p.captureDate, p.caption, p.status, postPoints(p),
+    return [p.id, p.user, p.photo, p.photoV, p.speciesName, isOrphanSpecies(p), p.speciesId, p.place, p.created, p.captureDate, p.caption, p.status, postPoints(p),
       currentUser(), displayName(p.user), profile.name, profile.fishingName, profile.photo, account?.seasonChampion, account?.goldHooks,
       level?.n, level?.name, level?.symbol, level?.image, timeAgo(p.created)];
   };
@@ -4795,6 +4822,7 @@ startupDone = true;
     }
     return speciesPtsCache.map;
   };
+  const isOrphanSpecies = p => !!p && !!p.speciesId && isAdmin() && fb.speciesReady() && getSpecies().length > 0 && !speciesPointsMap().has(p.speciesId);
   const basePoints = p => { const m = speciesPointsMap(); return m.has(p.speciesId) ? m.get(p.speciesId) : (p.points || 0); };
   const postPoints = p => {
     if (p.pointsOverride != null && Number.isFinite(Number(p.pointsOverride))) return Number(p.pointsOverride);
@@ -5835,6 +5863,79 @@ startupDone = true;
     writeJSON('ajing-species', readJSON('ajing-species', []).filter(x => x.id !== s.id));
     if (editingSpeciesId === s.id) closeSpeciesEdit();
     removeSpeciesPhoto(s.id).finally(renderAll);
+  });
+  /* ===== Juntar espécies (somente administradores) =====
+     Move todas as publicações de uma espécie (da lista ou fora dela, ex.: removida) para outra espécie da lista,
+     leva junto as escolhas do portfólio dos membros e tira a origem da lista. A pontuação segue a regra atual. */
+  const mergeModal = $('spMergeModal');
+  const mergeSources = () => {
+    const listed = getSpecies(), listedIds = new Set(listed.map(s => s.id)), count = new Map(), orphanName = new Map();
+    posts.forEach(p => { count.set(p.speciesId, (count.get(p.speciesId) || 0) + 1); if (!listedIds.has(p.speciesId) && !orphanName.has(p.speciesId)) orphanName.set(p.speciesId, p.speciesName || 'Espécie sem nome'); });
+    const orphans = [...orphanName.entries()].map(([id, name]) => ({ id, name, n: count.get(id) || 0 })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const inList = listed.map(s => ({ id: s.id, name: s.name, n: count.get(s.id) || 0 })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    return { orphans, inList };
+  };
+  const nPub = n => `${n} ${n === 1 ? 'publicação' : 'publicações'}`;
+  const fillMergeSelects = () => {
+    const { orphans, inList } = mergeSources(), from = $('spMergeFrom'), to = $('spMergeTo'), keepFrom = from.value, keepTo = to.value;
+    from.innerHTML = '<option value="">Escolha a espécie de origem</option>'
+      + (orphans.length ? `<optgroup label="Fora da lista (com publicações)">${orphans.map(s => `<option value="${esc(s.id)}">${esc(s.name)} · ${nPub(s.n)}</option>`).join('')}</optgroup>` : '')
+      + `<optgroup label="Na lista">${inList.map(s => `<option value="${esc(s.id)}">${esc(s.name)} · ${nPub(s.n)}</option>`).join('')}</optgroup>`;
+    to.innerHTML = '<option value="">Escolha a espécie de destino</option>' + inList.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    if ([...from.options].some(o => o.value === keepFrom)) from.value = keepFrom;
+    if ([...to.options].some(o => o.value === keepTo)) to.value = keepTo;
+    updateMergeSummary();
+  };
+  const updateMergeSummary = () => {
+    const from = $('spMergeFrom').value, to = $('spMergeTo').value, sum = $('spMergeSummary'); $('spMergeError').textContent = '';
+    [...$('spMergeTo').options].forEach(o => { o.disabled = !!o.value && o.value === from; });
+    if (!from || !to || from === to) { sum.textContent = ''; $('spMergeGo').disabled = true; return; }
+    const src = posts.filter(p => p.speciesId === from), target = getSpecies().find(s => s.id === to), fromName = src[0]?.speciesName || (getSpecies().find(s => s.id === from) || {}).name || '';
+    const listed = getSpecies().some(s => s.id === from);
+    sum.innerHTML = `<b>${nPub(src.length)}</b> de <b>${esc(fromName)}</b> passam para <b>${esc(target ? target.name : '')}</b> (${target ? ptsLabel(target.points) : ''}).${listed ? ` <b>${esc(fromName)}</b> sai da lista.` : ''}`;
+    $('spMergeGo').disabled = false;
+  };
+  const openMerge = (fromId = '') => { if (!isAdmin()) return; $('spMergeFrom').value = ''; $('spMergeTo').value = ''; fillMergeSelects(); if (fromId && [...$('spMergeFrom').options].some(o => o.value === fromId)) { $('spMergeFrom').value = fromId; updateMergeSummary(); } mergeModal.classList.add('open'); mergeModal.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden'; setTimeout(() => $('spMergeFrom').focus(), 30); };
+  const closeMerge = () => { mergeModal.classList.remove('open'); mergeModal.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; };
+  $('spMergeBtn').addEventListener('click', () => openMerge());
+  $('spOrphanCount').addEventListener('click', () => { const o = mergeSources().orphans[0]; openMerge(o ? o.id : ''); });
+  // nome da espécie em vermelho (fora da lista): abre a janela já com ela como origem
+  const openMergeFromTag = tag => { if (!isAdmin()) return; if (postView.classList.contains('open')) closePostView(); openMerge(tag.dataset.mergeSp); };
+  document.addEventListener('click', e => { const tag = e.target.closest && e.target.closest('[data-merge-sp]'); if (!tag) return; e.preventDefault(); e.stopPropagation(); openMergeFromTag(tag); }, true);
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-merge-sp]')) { e.preventDefault(); openMergeFromTag(e.target); } });
+  const renderOrphanCount = () => {
+    const el = $('spOrphanCount'); if (!el) return;
+    const n = isAdmin() && fb.speciesReady() && getSpecies().length ? mergeSources().orphans.length : 0;
+    el.hidden = !n; el.textContent = n ? `${n} ${n === 1 ? 'espécie fora da lista' : 'espécies fora da lista'}` : '';
+  };
+  $('spMergeClose').addEventListener('click', closeMerge); $('spMergeCancel').addEventListener('click', closeMerge);
+  mergeModal.addEventListener('click', e => { if (e.target === mergeModal) closeMerge(); });
+  $('spMergeFrom').addEventListener('change', updateMergeSummary); $('spMergeTo').addEventListener('change', updateMergeSummary);
+  $('spMergeGo').addEventListener('click', async () => {
+    if (!isAdmin()) return;
+    const from = $('spMergeFrom').value, to = $('spMergeTo').value, err = $('spMergeError'), btn = $('spMergeGo');
+    const target = getSpecies().find(s => s.id === to);
+    if (!from || !target || from === to) { err.textContent = 'Escolha duas espécies diferentes.'; return; }
+    const moving = posts.filter(p => p.speciesId === from), fromName = moving[0]?.speciesName || (getSpecies().find(s => s.id === from) || {}).name || 'a origem';
+    if (!(await askConfirm(`Juntar "${fromName}" com "${target.name}"?\n${nPub(moving.length)} passam para ${target.name}. Essa ação não pode ser desfeita automaticamente.`, { title: 'Juntar espécies?', confirmText: 'Juntar' }))) return;
+    btn.disabled = true; btn.textContent = 'Juntando…';
+    try {
+      // 1) publicações
+      for (let i = 0; i < moving.length; i += 20) await Promise.all(moving.slice(i, i + 20).map(p => postsDB.put({ ...p, speciesId: target.id, speciesName: target.name, points: target.points })));
+      // 2) escolhas do portfólio dos membros
+      for (const u of getUsers().map(x => x.username).filter(Boolean)) {
+        const old = readProfileOf(u), choices = old.portfolioPosts && typeof old.portfolioPosts === 'object' && !Array.isArray(old.portfolioPosts) ? { ...old.portfolioPosts } : null;
+        if (!choices || !(from in choices)) continue;
+        if (!choices[target.id]) choices[target.id] = choices[from];
+        delete choices[from];
+        await fb.saveProfile(u, profileFields({ ...old, portfolioPosts: choices }));
+      }
+      // 3) a origem sai da lista (se estiver nela)
+      if (getSpecies().some(s => s.id === from)) { writeJSON('ajing-species', readJSON('ajing-species', []).filter(x => x.id !== from)); removeSpeciesPhoto(from); }
+      await loadPosts(); renderAll(); closeMerge();
+      showToast(`<div><b>Espécies unidas</b><small>${esc(nPub(moving.length))} de ${esc(fromName)} agora são ${esc(target.name)}.</small></div>`);
+    } catch (e2) { err.textContent = 'Não foi possível concluir. ' + fb.errMsg(e2); }
+    finally { btn.disabled = false; btn.textContent = 'Juntar espécies'; }
   });
   /* ===== Lista de espécies: busca e filtro ===== */
   const normKey = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -7890,7 +7991,7 @@ startupDone = true;
     if (!failed) { box.hidden = true; showToast(`<div><b>Fotos otimizadas</b><small>${done} ${done === 1 ? 'publicação convertida' : 'publicações convertidas'}.</small></div>`); }
     else $('mediaMigrateText').textContent = `${done} convertidas, ${failed} com falha. Toque em Otimizar agora para tentar de novo.`;
   });
-  function renderAll() { renderMediaMigrate(); renderAward(); renderEvents(); updateUserChip(); renderProfile(); lazyRender('members', renderMembers); renderMyCaptures(); renderMemberMessages(); renderRequests(); const profSubnav = document.getElementById('profSubnav'); profSubnav.hidden = false; profSubnav.querySelector('[data-prof-sec="request"]').hidden = isAdmin(); if (isAdmin() && store.get('ajing-prof-sec', true) === 'request') showProfSec('card'); renderSpeciesSelect(); renderFeed(); lazyRender('species', renderSpecies); renderRanking(); lazyRender('admin', renderAdmin); lazyRender('admin', renderSlideAdmin); }
+  function renderAll() { renderMediaMigrate(); renderOrphanCount(); renderAward(); renderEvents(); updateUserChip(); renderProfile(); lazyRender('members', renderMembers); renderMyCaptures(); renderMemberMessages(); renderRequests(); const profSubnav = document.getElementById('profSubnav'); profSubnav.hidden = false; profSubnav.querySelector('[data-prof-sec="request"]').hidden = isAdmin(); if (isAdmin() && store.get('ajing-prof-sec', true) === 'request') showProfSec('card'); renderSpeciesSelect(); renderFeed(); lazyRender('species', renderSpecies); renderRanking(); lazyRender('admin', renderAdmin); lazyRender('admin', renderSlideAdmin); }
 
   /* ===== Atualização em tempo real ===== */
   // Mudanças feitas por outros membros chegam pelo Firestore; a tela só é redesenhada quando ninguém está digitando.
