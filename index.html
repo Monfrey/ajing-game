@@ -1912,6 +1912,12 @@ html.boot-member #membersPage [data-panel="social"][hidden]{display:block!import
 .sp-orphan-count[hidden]{display:none}
 .sp-orphan-count{white-space:nowrap;flex:none}
 .members .sp-head .form-actions{flex-wrap:wrap;justify-content:flex-end;row-gap:8px}
+
+/* área de membros: o "puxar para atualizar" é do site (evita recarregar a página inteira no Android) */
+body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
+
+/* marcador do fim do feed (dispara o carregamento automático) */
+#feedMore{min-height:2px}
 </style>
 <script>
 (() => {
@@ -2202,7 +2208,7 @@ html.boot-member #membersPage [data-panel="social"][hidden]{display:block!import
           <div class="top-progress" id="topProgress" aria-hidden="true"><span></span></div>
           <div class="timeline">
             <div class="feed is-loading" id="feed"></div>
-            <div class="feed-more" id="feedMore" role="status" aria-live="polite" hidden><span id="feedMoreLabel"></span><button class="btn btn-ghost" id="feedLoadMore" type="button" hidden>Carregar mais publicações</button></div>
+            <div class="feed-more" id="feedMore" role="status" aria-live="polite" hidden><span id="feedMoreLabel"></span></div>
           </div>
         </section>
         <section class="panel" role="tabpanel" data-panel="ranking" hidden>
@@ -4549,19 +4555,24 @@ startupDone = true;
     }
     updateFeedMore(visiblePosts.length);
   };
+  let feedHasMore = false;  // há mais publicações para carregar (o carregamento é automático, pela rolagem)
   const updateFeedMore = total => {
     const hasMore = total > feedShownCount, more = $('feedMore');
     more.hidden = !hasMore;
     $('feedMoreLabel').textContent = '';
-    $('feedLoadMore').hidden = !hasMore;
+    feedHasMore = hasMore;
   };
   const loadMoreFeed = () => {
     const query = normalizeFeedSearch(feedQuery), visiblePosts = query ? posts.filter(p => [p.user, displayName(p.user), p.speciesName].some(value => normalizeFeedSearch(value).includes(query))) : posts;
     if (feedShownCount >= visiblePosts.length) return;
-    feedShownCount = Math.min(visiblePosts.length, feedShownCount + feedPageSize());
+    feedShownCount = Math.min(visiblePosts.length, feedShownCount + feedAutoBatch());
     renderFeed();
   };
-  $('feedLoadMore').addEventListener('click', loadMoreFeed);
+  // lote proporcional à tela: fileiras para cerca de 1,5 tela, sempre completas
+  function feedAutoBatch() {
+    const c = feedCols(), w = ($('feed').getBoundingClientRect().width || innerWidth) / c, rowH = Math.max(200, w * 1.45);
+    return c * Math.max(2, Math.ceil((innerHeight * 1.5) / rowH));
+  }
   $('feedSearch').addEventListener('input', () => { feedQuery = $('feedSearch').value; feedShownCount = feedPageSize(); $('feedSearchClear').hidden = !feedQuery; renderFeed(); });
   // Busca discreta: a lupa abre e fecha o campo (com busca ativa, o campo fica aberto)
   const setFeedSearchOpen = open => {
@@ -4594,8 +4605,10 @@ startupDone = true;
     if (!target) return;
     e.stopPropagation(); target.classList.add('expanded'); (more || target.nextElementSibling).remove();
   });
+  let pvSource = null;
   const openPostView = (id, container = null) => {
     const p = posts.find(x => x.id === id); if (!p) return;
+    pvSource = container;
     const phone = matchMedia('(max-width:720px), (hover:none) and (pointer:coarse)').matches;
     let ids = container && phone ? [...new Set([...container.querySelectorAll('[data-open-post]')].map(b => b.dataset.openPost))] : [id];
     if (!ids.includes(id)) ids = [id];
@@ -5866,6 +5879,58 @@ startupDone = true;
     if (editingSpeciesId === s.id) closeSpeciesEdit();
     removeSpeciesPhoto(s.id).finally(renderAll);
   });
+  /* ===== Feed contínuo, publicações abertas contínuas e "puxar para atualizar" =====
+     Só entram em ação depois que o site abriu (não mudam o carregamento inicial). */
+  // 1) feed: ao se aproximar do fim, carrega mais miniaturas automaticamente
+  const feedMoreBox = $('feedMore');
+  if ('IntersectionObserver' in window) {
+    const moreObs = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting)) return;
+      const socialOpen = !membersPage.hidden && !$('feed').closest('[data-panel]').hidden;
+      if (!socialOpen || !feedHasMore) return;
+      loadMoreFeed();
+      requestAnimationFrame(() => { moreObs.unobserve(feedMoreBox); moreObs.observe(feedMoreBox); }); // tela alta: confere de novo
+    }, { rootMargin: '0px 0px 900px 0px' });
+    moreObs.observe(feedMoreBox);
+  }
+  // 2) publicação aberta (rolagem no celular): ao chegar perto da última, acrescenta as próximas
+  const pvBox = postView.querySelector('.post-view-box'); let pvAppending = false;
+  pvBox.addEventListener('scroll', () => {
+    if (pvAppending || !postView.classList.contains('pv-feed') || !pvSource) return;
+    if (pvBox.scrollTop + pvBox.clientHeight < pvBox.scrollHeight - 1600) return;
+    pvAppending = true;
+    requestAnimationFrame(() => {
+      try {
+        const last = $('postViewBody').lastElementChild; if (!last) return;
+        let ids = [...new Set([...pvSource.querySelectorAll('[data-open-post]')].map(b => b.dataset.openPost))];
+        let at = ids.indexOf(last.dataset.pv);
+        if (at >= ids.length - 2 && pvSource.id === 'feed' && feedHasMore) { loadMoreFeed(); ids = [...new Set([...pvSource.querySelectorAll('[data-open-post]')].map(b => b.dataset.openPost))]; at = ids.indexOf(last.dataset.pv); }
+        if (at < 0) return;
+        const shown = new Set([...$('postViewBody').children].map(it => it.dataset.pv));
+        const next = ids.slice(at + 1).filter(id => !shown.has(id)).slice(0, 12).map(id => posts.find(q => q.id === id)).filter(Boolean);
+        if (!next.length) return;
+        $('postViewBody').insertAdjacentHTML('beforeend', next.map(q => `<article class="pv-item" data-pv="${esc(q.id)}">${postHTML(q, false)}</article>`).join(''));
+        markCaptions($('postViewBody'));
+      } finally { pvAppending = false; }
+    });
+  }, { passive: true });
+  // 3) puxar para atualizar (celular, no topo do Social Fish): linha fina de progresso no topo
+  const pull = { y0: null, dy: 0, busy: false };
+  const socialVisible = () => !membersPage.hidden && !$('feed').closest('[data-panel]').hidden && !document.querySelector('.modal.open');
+  document.addEventListener('touchstart', e => { pull.y0 = (!pull.busy && e.touches.length === 1 && window.scrollY <= 0 && socialVisible()) ? e.touches[0].clientY : null; pull.dy = 0; }, { passive: true });
+  document.addEventListener('touchmove', e => { if (pull.y0 !== null) pull.dy = e.touches[0].clientY - pull.y0; }, { passive: true });
+  document.addEventListener('touchend', async () => {
+    if (pull.y0 === null) return; const go = pull.dy > 80 && window.scrollY <= 0; pull.y0 = null; if (!go) return;
+    pull.busy = true; topProgress.start(); const t0 = performance.now();
+    try {
+      await loadPosts(); renderFeed();
+      // miniaturas que ainda não carregaram: tenta de novo
+      document.querySelectorAll('#feed img[data-post-media]:not([data-media-loaded])').forEach(img => { delete img.dataset.mediaBusy; loadMediaImg(img); });
+      await new Promise(r => setTimeout(r, Math.max(0, 600 - (performance.now() - t0))));
+      topProgress.done();
+    } catch (_) { topProgress.fail(); }
+    finally { pull.busy = false; }
+  }, { passive: true });
   /* ===== Juntar espécies (somente administradores) =====
      Move todas as publicações de uma espécie (da lista ou fora dela, ex.: removida) para outra espécie da lista,
      leva junto as escolhas do portfólio dos membros e tira a origem da lista. A pontuação segue a regra atual. */
