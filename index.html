@@ -3106,16 +3106,19 @@ const kvDB = {
 // postThumbs/{id} = miniatura do feed · postPhotos/{id} = foto completa. 'v' acompanha photoV da publicação.
 const mediaResolved = new Map(), mediaPending = new Map();
 const mediaKey = (id, v, size) => `${size === 'full' ? 'postPhotos' : 'postThumbs'}/${id}/${v || 0}`;
+// fotos que o servidor confirmou não existir: não são pedidas de novo nesta sessão (economiza leituras)
+const mediaMissing = new Set();
 const postMedia = (id, v, size) => {
   const key = mediaKey(id, v, size);
   if (mediaResolved.has(key)) return Promise.resolve(mediaResolved.get(key));
+  if (mediaMissing.has(key)) return Promise.resolve('');
   if (!mediaPending.has(key)) mediaPending.set(key, (async () => {
     const ref = fsDoc(fdb, size === 'full' ? 'postPhotos' : 'postThumbs', id);
     let snap = null;
     try { snap = await getDocFromCache(ref); if (!snap.exists() || (snap.data().v || 0) !== (v || 0)) snap = null; } catch (_) { snap = null; }
     if (!snap) snap = await getDoc(ref);
     const data = snap.exists() ? String(snap.data().data || '') : '';
-    if (data) mediaResolved.set(key, data);
+    if (data) mediaResolved.set(key, data); else mediaMissing.add(key);  // resposta do servidor: não existe
     return data;
   })().catch(() => '').finally(() => mediaPending.delete(key)));
   return mediaPending.get(key);
@@ -5925,7 +5928,11 @@ startupDone = true;
     try {
       await loadPosts(); renderFeed();
       // miniaturas que ainda não carregaram: tenta de novo
-      document.querySelectorAll('#feed img[data-post-media]:not([data-media-loaded])').forEach(img => { delete img.dataset.mediaBusy; loadMediaImg(img); });
+      // só as miniaturas visíveis na tela (as de baixo continuam carregando quando a rolagem chegar nelas)
+      document.querySelectorAll('#feed img[data-post-media]:not([data-media-loaded])').forEach(img => {
+        const r = img.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !r.width) return;
+        delete img.dataset.mediaBusy; loadMediaImg(img);
+      });
       await new Promise(r => setTimeout(r, Math.max(0, 600 - (performance.now() - t0))));
       topProgress.done();
     } catch (_) { topProgress.fail(); }
