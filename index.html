@@ -1918,6 +1918,10 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
 
 /* marcador do fim do feed (dispara o carregamento automático) */
 #feedMore{min-height:2px}
+
+/* tamanho informado na captura (campeonatos) */
+.post-size{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:var(--ds-soft,var(--surface-2));font-size:.76rem;font-weight:700;white-space:nowrap;margin-left:6px}
+.ch-dt{display:flex;gap:6px}.ch-dt input[type=date]{flex:1 1 60%;min-width:0}.ch-dt input[type=time]{flex:1 1 40%;min-width:0}
 </style>
 <script>
 (() => {
@@ -2451,13 +2455,13 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
                 <h5 id="chFormTitle">Novo campeonato</h5>
                 <div class="uf-grid ch-grid">
                   <div class="field"><label for="chName">Nome</label><input id="chName" maxlength="60" placeholder="Ex.: Copa Ajing Verão 2027"></div>
-                  <div class="field"><label for="chStart">Início</label><input id="chStart" type="date"></div>
-                  <div class="field"><label for="chEnd">Término</label><input id="chEnd" type="date"><span class="hint">Inclui o dia inteiro.</span></div>
+                  <div class="field"><label for="chStart">Início</label><span class="ch-dt"><input id="chStart" type="date"><input id="chStartTime" type="time" value="00:00" aria-label="Horário de início"></span></div>
+                  <div class="field"><label for="chEnd">Término</label><span class="ch-dt"><input id="chEnd" type="date"><input id="chEndTime" type="time" value="23:59" aria-label="Horário de término"></span><span class="hint" id="chEndHint">Vale até o minuto informado. As fotos precisam ter sido tiradas dentro do período.</span></div>
                   <div class="ch-registration"><strong>Período de inscrição</strong><div class="uf-grid ch-grid"><div class="field"><label for="chRegStart">Abertura das inscrições</label><input id="chRegStart" type="date"></div><div class="field"><label for="chRegEnd">Encerramento das inscrições</label><input id="chRegEnd" type="date"><span class="hint">Inclui o dia inteiro e deve terminar antes do início do campeonato.</span></div></div></div>
                   <div class="field ch-desc"><label>Prêmios</label><div id="chPrizes" class="prize-editor"></div><button class="btn btn-ghost" id="chPrizeAdd" type="button">Adicionar prêmio</button><span class="hint">Cadastre cada prêmio separadamente. A categoria ou colocação é opcional.</span></div>
                   <div class="field ch-desc"><label for="chRules">Regras</label><textarea id="chRules" rows="4" maxlength="2000" placeholder="Informe como participar, critérios de pontuação e regras do campeonato"></textarea></div>
                   <div class="field ch-desc"><label for="chDesc">Informações adicionais <span class="muted">(opcional)</span></label><input id="chDesc" maxlength="140" placeholder="Ex.: Local, organização ou observações"></div>
-                  <div class="field ch-desc"><label for="chBanner">Banner do evento <span class="muted">(obrigatório)</span></label><div class="champ-banner-preview" id="chBannerPreview" aria-label="Prévia do banner do campeonato"></div><input id="chBanner" type="file" accept="image/*" aria-required="true"><span class="hint">Tamanho recomendado: 1600 × 900 px (16:9), com o conteúdo importante no centro, porque a lista de eventos mostra uma faixa mais estreita. JPG, PNG ou WebP, até 10 MB.</span></div>
+                  <div class="ch-desc" id="chCompsRoot"></div> <div class="field ch-desc"><label for="chBanner">Banner do evento <span class="muted">(obrigatório)</span></label><div class="champ-banner-preview" id="chBannerPreview" aria-label="Prévia do banner do campeonato"></div><input id="chBanner" type="file" accept="image/*" aria-required="true"><span class="hint">Tamanho recomendado: 1600 × 900 px (16:9), com o conteúdo importante no centro, porque a lista de eventos mostra uma faixa mais estreita. JPG, PNG ou WebP, até 10 MB.</span></div>
                 </div>
                 <div class="form-error" id="chError" role="alert"></div>
                 <div class="form-actions"><button class="btn btn-primary" type="submit">Salvar campeonato</button><button class="btn btn-ghost" id="chCancel" type="button">Cancelar</button></div>
@@ -2710,6 +2714,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
           </div>
           <select id="postSpecies" required hidden tabindex="-1" aria-hidden="true"></select><span class="hint" id="speciesHint"></span></div>
         <div class="field place-field"><label for="postPlace">Local <span class="muted">(município)</span></label><div class="place-combo"><input id="postPlace" maxlength="80" placeholder="Digite o município" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="placeList" aria-expanded="false" required><div class="place-list" id="placeList" role="listbox" hidden></div></div></div>
+        <div class="field" id="postSizeField" hidden><label for="postSize">Tamanho do peixe <span class="muted">(cm · opcional)</span></label><input id="postSize" type="text" inputmode="decimal" maxlength="5" placeholder="Ex.: 23,5" autocomplete="off"><span class="hint" id="postSizeHint"></span></div>
         <div class="field"><label for="postCaption">Descrição <span class="muted">(opcional)</span><span class="caption-count-inline" aria-hidden="true"></span></label><textarea id="postCaption" rows="3" maxlength="150" placeholder="Isca, trabalho, condições do dia..."></textarea><span class="hint" id="captionCount">0 / 150</span></div>
         <label class="post-noscore"><input id="postNoScore" type="checkbox"><span><b>Publicar sem pontuar</b><small>Vai direto para o feed e não conta pontos no ranking nem na carta.</small></span></label>
         <div class="form-actions"><button class="btn btn-primary" id="postSubmit" type="submit">Publicar</button><button class="btn btn-ghost" id="postCancel" type="button">Cancelar</button></div>
@@ -4017,6 +4022,7 @@ startupDone = true;
     $('newPostBtn').hidden = name !== 'social' || membersPage.hidden || !currentUser();
     $('feedSearchToggle').hidden = name !== 'social' || membersPage.hidden;
     if (name === 'admin' && isAdmin() && requestsStale && (store.get('ajing-admin-sec', true) || 'carousel') === 'requests') requestAnimationFrame(() => renderRequests());
+    if (name === 'events' || name === 'admin') renderEvents();
   };
   tabs.forEach(t => t.addEventListener('click', () => {
     const name = t.dataset.tab, from = currentTabName();
@@ -4299,6 +4305,19 @@ startupDone = true;
     postModal.classList.add('open'); postModal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
   };
+  const syncSizeField = (post = null) => {
+    const list = sizeChampsNow(), show = list.length > 0 || !!(post && post.size > 0);
+    $('postSizeField').hidden = !show;
+    $('postSize').value = post && post.size > 0 ? String(post.size).replace('.', ',') : '';
+    const names = [...new Set(list.flatMap(c => c.competitions.filter(k => k && k.active !== false && (k.type === 'biggest' || k.type === 'smallest')).map(k => k.name)))];
+    $('postSizeHint').textContent = `Da boca à cauda${names.length ? ` · vale para ${names.join(' e ')}` : ''}.`;
+  };
+  const readPostSize = () => {
+    const raw = $('postSize').value.trim().replace(',', '.');
+    if (!raw || $('postSizeField').hidden) return 0;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 1 && n <= 200 ? Math.round(n * 10) / 10 : NaN;
+  };
   const openPostModal = (choosePhotoFirst = true) => {
     if (!currentUser()) { openLogin(); return; }
     editingPostId = null;
@@ -4310,7 +4329,7 @@ startupDone = true;
     postForm.reset(); setPostImage(''); postError.textContent = '';
     postFields.hidden = choosePhotoFirst; postForm.classList.toggle('photo-first', choosePhotoFirst);
     // nova publicação: o campo Local começa vazio (a pessoa digita o município da captura)
-    postPlace.value = ''; postMunCode = 0; hidePlaceList(); updateCaptionCount(); renderSpeciesSelect();
+    postPlace.value = ''; postMunCode = 0; hidePlaceList(); updateCaptionCount(); renderSpeciesSelect(); syncSizeField();
     postModal.classList.remove('open'); postModal.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
     if (choosePhotoFirst) postPhoto.click();
     else { showPostModal(); setTimeout(() => dropZone.focus(), 30); }
@@ -4449,7 +4468,7 @@ startupDone = true;
           ? `<div class="post-media-wrap"><button class="post-photo" type="button" data-open-post="${esc(p.id)}" aria-label="Abrir publicação de ${esc(name)}: ${esc(p.speciesName)}${isPostScored(p) ? ', ' + ptsLabel(postPoints(p)) : ''}"><img ${postImgAttrs(p, 'thumb')} alt="${alt}" loading="lazy">${isPostScored(p) ? `<span class="post-points-badge${catchNote(p) ? ' reduced' : ''}" aria-hidden="true">+${ptsLabel(postPoints(p))}${catchNote(p) ? ` · ${Math.round(catchInfo(p).factor * 100)}%` : ''}</span>` : ''}</button>${likeButton}</div>`
           : `<div class="post-media-wrap"><div class="post-photo"><img ${postImgAttrs(p, 'full')} alt="${alt}"></div>${likeButton}</div>`}
         <div class="post-body">
-          <div class="pb-row"><span class="species-tag has-score-fish${isOrphanSpecies(p) ? ' sp-orphan' : ''}"${isOrphanSpecies(p) ? ` data-merge-sp="${esc(p.speciesId)}" role="button" tabindex="0" title="Espécie fora da lista · toque para juntar"` : ''}>${esc(p.speciesName)}</span></div>
+          <div class="pb-row"><span class="species-tag has-score-fish${isOrphanSpecies(p) ? ' sp-orphan' : ''}"${isOrphanSpecies(p) ? ` data-merge-sp="${esc(p.speciesId)}" role="button" tabindex="0" title="Espécie fora da lista · toque para juntar"` : ''}>${esc(p.speciesName)}</span>${!compact && p.size > 0 ? `<span class="post-size">${String(p.size).replace('.', ',')} cm</span>` : ''}</div>
           <div class="post-meta-row"><span class="score-fish ${scoreStatus}" role="img" aria-label="${scoreLabel}" title="${scoreLabel}">${fishIcon}</span>${p.captureDate ? `<small class="capture-date">${captureDateShort(p.captureDate)}</small>` : ''}</div>
           ${!compact && p.caption ? `<p class="caption"><b>${esc(name)}</b> ${esc(p.caption)}</p>` : ''}
           ${!compact && isPostScored(p) ? `<span class="post-points-detail${catchNote(p) ? ' reduced' : ''}"${catchNote(p) ? ` title="${esc(catchNote(p))} (de ${ptsLabel(basePoints(p))})"` : ''}>+${ptsLabel(postPoints(p))}${catchNote(p) ? ` · ${Math.round(catchInfo(p).factor * 100)}%` : ''}</span>` : ''}
@@ -4645,7 +4664,7 @@ startupDone = true;
     }
     postSpecies.value = post.speciesId || ''; spPickSync();
     prefillPlace(post.place || '', post.mun || 0); hidePlaceList(); postFields.hidden = false;
-    postCaption.value = post.caption || ''; updateCaptionCount();
+    postCaption.value = post.caption || ''; updateCaptionCount(); syncSizeField(post);
     setTimeout(() => { spPickSync(); postCaption.focus(); }, 30);
   };
   let editOriginalPhoto = '';
@@ -4755,10 +4774,12 @@ startupDone = true;
     if (!munCode && MUN) { postError.textContent = 'Escolha o município na lista de sugestões.'; postPlace.focus(); showPlaceList(); return; }
     const place = munCode && MUN ? MUN.label(munCode) : postPlace.value.trim();
     if (!place) { postError.textContent = 'Informe o município da captura.'; postPlace.focus(); return; }
+    const size = readPostSize();
+    if (Number.isNaN(size)) { postError.textContent = 'Informe o tamanho entre 1 e 200 cm (ex.: 23,5) ou deixe o campo vazio.'; $('postSize').focus(); return; }
     const today = new Date(), captureDate = editingPostId ? (posts.find(p => p.id === editingPostId)?.captureDate || localDateValue(today)) : localDateValue(today);
     // Como no Instagram: a janela fecha na hora, o feed volta e uma linha fina no topo mostra o envio em segundo plano
     const noScore = $('postNoScore').checked;
-    const job = { editId: editingPostId, image: postImage, audit: postImageAudit, origPhoto: editOriginalPhoto, caption: postCaption.value.trim().slice(0, 150) };
+    const job = { editId: editingPostId, image: postImage, audit: postImageAudit, origPhoto: editOriginalPhoto, caption: postCaption.value.trim().slice(0, 150), size };
     closePostModal(false);
     if (!job.editId) { showTab('social'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     topProgress.start();
@@ -4773,8 +4794,12 @@ startupDone = true;
         let media = null;
         if (photoChanged) { media = { full: job.image, thumb: await makeThumb(job.image) }; delete updated.photo; updated.photoV = (original.photoV || 0) + 1; }
         if (speciesChanged) { updated.speciesId = sp.id; updated.speciesName = sp.name; updated.points = sp.points; }
-        // Trocar a espécie ou a foto exige nova validação (a análise anterior valia para a foto e a espécie antigas)
-        if (speciesChanged || photoChanged) {
+        // hora da foto (metadados) acompanha a foto nova; tamanho informado pelo pescador
+        if (photoChanged) { const ct = captureTimeOf(job.audit); if (ct) updated.captureTime = ct; else delete updated.captureTime; }
+        const sizeChanged = (Number(original.size) || 0) !== (job.size || 0);
+        if (job.size) updated.size = job.size; else delete updated.size;
+        // Trocar a espécie, a foto ou o tamanho exige nova validação (a análise anterior valia para os dados antigos)
+        if (speciesChanged || photoChanged || sizeChanged) {
           revalidate = !noScore && original.status !== 'pending';
           autoRejectedReason = photoChanged ? autoRejectReason(job.audit, updated.captureDate) : '';
           updated.status = noScore || autoRejectedReason ? 'unscored' : 'pending';
@@ -4788,7 +4813,7 @@ startupDone = true;
         autoRejectedReason = autoRejectReason(job.audit, shotDate);
         const autoOk = !noScore && !autoRejectedReason && auditEligible(job.audit), now = Date.now();
         autoApproved = autoOk;
-        await postsDB.create({ id: uid(), user: currentUser(), speciesId: sp.id, speciesName: sp.name, points: sp.points, place, ...(munCode ? { mun: munCode } : {}), captureDate: shotDate, caption: job.caption, photoV: 1, created: now, status: noScore || autoRejectedReason ? 'unscored' : autoOk ? 'approved' : 'pending', ...(autoOk ? { reviewed: now, reviewer: 'auto' } : {}) }, job.audit || { fileType: '', fileSize: 0, imageDate: '', imageTime: 0, software: '', possibleScreenshot: false, oldImageDate: false, dateUnverified: true }, { full: job.image, thumb: await makeThumb(job.image) });
+        await postsDB.create({ id: uid(), user: currentUser(), speciesId: sp.id, speciesName: sp.name, points: sp.points, place, ...(munCode ? { mun: munCode } : {}), captureDate: shotDate, ...(captureTimeOf(job.audit) ? { captureTime: captureTimeOf(job.audit) } : {}), ...(job.size ? { size: job.size } : {}), caption: job.caption, photoV: 1, created: now, status: noScore || autoRejectedReason ? 'unscored' : autoOk ? 'approved' : 'pending', ...(autoOk ? { reviewed: now, reviewer: 'auto' } : {}) }, job.audit || { fileType: '', fileSize: 0, imageDate: '', imageTime: 0, software: '', possibleScreenshot: false, oldImageDate: false, dateUnverified: true }, { full: job.image, thumb: await makeThumb(job.image) });
       }
       const editedId = job.editId;
       await loadPosts(); renderChampion(); renderAll();
@@ -4796,7 +4821,7 @@ startupDone = true;
       showToast(autoRejectedReason
         ? `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>${esc(autoRejectedReason)}</small></div>`
         : noScore ? `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>Publicada sem pontuar: não entra no ranking nem na carta.</small></div>`
-        : `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>${editedId ? (revalidate ? 'A foto ou a espécie mudou: a captura voltou para a validação de um administrador.' : 'Alterações salvas.') : autoApproved ? 'Foto dentro do prazo: a pontuação foi aprovada automaticamente.' : 'A pontuação será adicionada após a validação de um administrador.'}</small></div>`);
+        : `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>${editedId ? (revalidate ? 'A foto, a espécie ou o tamanho mudou: a captura voltou para a validação de um administrador.' : 'Alterações salvas.') : autoApproved ? 'Foto dentro do prazo: a pontuação foi aprovada automaticamente.' : 'A pontuação será adicionada após a validação de um administrador.'}</small></div>`);
     } catch(_) {
       topProgress.fail();
       const msg = `Não foi possível ${job.editId ? 'salvar as alterações' : 'publicar'}. Verifique a conexão e tente de novo; se persistir, use uma foto menor.`;
@@ -4854,28 +4879,55 @@ startupDone = true;
   const saveChamps = l => writeJSON('ajing-championships', l);
   const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const fmtDay = ts => { const d = new Date(ts); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
-  const champRange = c => `${fmtDay(c.start)} a ${fmtDay(c.end - 1)}`;
+  const fmtHour = ts => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  // Campeonatos novos (metaRule) têm horário de início e término; o término é exclusivo (minuto final + 1 min)
+  const champRange = c => c.metaRule ? `${fmtDay(c.start)}, ${fmtHour(c.start)} a ${fmtDay(c.end - 60000)}, ${fmtHour(c.end - 60000)}` : `${fmtDay(c.start)} a ${fmtDay(c.end - 1)}`;
+  // Prazo para publicar as fotos tiradas durante o campeonato: 24 h após o término (campeonatos novos)
+  const CHAMP_POST_GRACE = 86400000;
+  const champDeadline = c => c.end + (c.metaRule ? CHAMP_POST_GRACE : 0);
+  // Captura válida para o campeonato: nos campeonatos novos, vale a hora da foto (metadados) dentro do período
+  // e a publicação até o prazo; fotos sem metadados não entram. Nos antigos, vale a hora da publicação.
+  const champPostInPeriod = (c, p) => c.metaRule
+    ? (Number(p.captureTime) >= c.start && Number(p.captureTime) < c.end && p.created >= c.start && p.created < champDeadline(c))
+    : (p.created >= c.start && p.created < c.end);
   const daysUntil = ts => Math.max(0, Math.ceil((ts - Date.now()) / 86400000));
   const champStatus = c => Date.now() < c.start ? 'scheduled' : (Date.now() < c.end ? 'running' : 'ended');
   const activeChamp = () => getChamps().find(c => champStatus(c) === 'running') || null;
   // c.end é exclusivo: representa a meia-noite após o último dia do evento.
   // Com lista de inscrições, só contam as publicações dos inscritos aprovados (campeonatos antigos, sem lista, contam todos).
-  const champPosts = c => c ? posts.filter(p => p.created >= c.start && p.created < c.end && (!Array.isArray(c.registrations) || c.registrations.includes(p.user))) : [];
+  // Campo "tamanho (cm)": aparece para inscritos em campeonato com competição de maior ou menor peixe,
+  // do fim das inscrições até o prazo de envio das fotos.
+  const champHasSizeComp = c => Array.isArray(c.competitions) && c.competitions.some(k => k && k.active !== false && (k.type === 'biggest' || k.type === 'smallest'));
+  const sizeChampsNow = (user = currentUser()) => !user ? [] : getChamps().filter(c => c.metaRule && champHasSizeComp(c) && Array.isArray(c.registrations) && c.registrations.includes(user)
+    && Date.now() >= (Number.isFinite(c.registrationEnd) ? c.registrationEnd : c.start) && Date.now() < champDeadline(c));
+  const captureTimeOf = audit => audit && !audit.dateUnverified && !audit.possibleScreenshot && audit.imageTime > 0 ? Math.round(audit.imageTime) : 0;
+  const champPosts = c => c ? posts.filter(p => champPostInPeriod(c, p) && (!Array.isArray(c.registrations) || c.registrations.includes(p.user))) : [];
   // Ao terminar, o 1º lugar em pontos é registrado como campeão (definitivo)
   const settleChamps = () => {
     const list = getChamps(); let changed = false;
+    let needResults = false;
     list.forEach(c => {
       if (champStatus(c) !== 'ended') return;
       const entries = champPosts(c);
-      if (entries.some(p => p.status === 'pending')) {
+      if (Date.now() < champDeadline(c) || entries.some(p => p.status === 'pending')) {
         if (c.settled || c.champion) { c.settled = false; c.champion = null; changed = true; }
         return;
       }
-      const w = rankRows('points', entries)[0], winner = w ? { user: w.user, points: w.points, count: w.count } : null;
+      const byPoints = rankRows('points', entries);
+      let w = byPoints[0];
+      // campeão principal escolhido entre as competições: usa o resultado registrado pelo módulo de campeonatos
+      if (c.metaRule && c.championFrom && c.championFrom !== 'points') {
+        const res = c.results && c.results[c.championFrom];
+        if (!res) { needResults = true; return; }
+        w = res.user ? (byPoints.find(r => r.user === res.user) || { user: res.user, points: 0, count: 0 }) : null;
+      }
+      const winner = w ? { user: w.user, points: w.points, count: w.count } : null;
       const same = c.settled && (winner ? c.champion && c.champion.user === winner.user && c.champion.points === winner.points && c.champion.count === winner.count : !c.champion);
       if (!same) { c.champion = winner; c.settled = true; changed = true; }
     });
     if (changed) saveChamps(list);
+    // resultado das competições ainda não registrado: o administrador carrega o módulo, que calcula e registra
+    if (needResults && isAdmin()) setTimeout(() => loadChampMod().then(m => m.settleResults()).catch(() => {}), 0);
   };
   const latestChampion = () => getChamps().filter(c => c.settled && c.champion).sort((a, b) => b.end - a.end)[0] || null;
   /* ===== Temporadas do ranking: ciclos quente/frio (hemisfério sul) ===== */
@@ -5762,6 +5814,7 @@ startupDone = true;
     document.querySelectorAll('[data-admin-panel]').forEach(p => p.hidden = p.dataset.adminPanel !== sec);
     store.set('ajing-admin-sec', sec, true);
     if (sec === 'requests' && isAdmin() && !membersPage.hidden) { fb.ensure('postAudits'); if (requestsStale) renderRequests(); }
+    if (sec === 'award') renderAward();
   };
   document.querySelectorAll('[data-admin-sec]').forEach(b => b.addEventListener('click', () => showAdminSec(b.dataset.adminSec)));
   const delIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
@@ -7257,7 +7310,7 @@ startupDone = true;
       if (!audit.fileType) flags.push('Publicação antiga: verificação não registrada');
       return `<li data-post-review="${esc(p.id)}">
       <button class="post-review-thumb" type="button" data-review-open="${esc(p.id)}" aria-label="Ampliar captura de ${esc(displayName(p.user))}"><img ${postImgAttrs(p, 'thumb')} alt="Captura de ${esc(p.speciesName)}"></button>
-      <span class="grow"><b>${esc(displayName(p.user))} · ${esc(p.speciesName)}</b><small>Captura em ${captureDateLabel(p.captureDate)} · enviada em ${fmtShort(p.created)} · ${esc(p.place || 'Local não informado')}${p.caption ? ` · ${esc(p.caption)}` : ''}</small>${flags.length ? `<small class="post-audit-warning" role="note">⚠ Verificação da imagem: ${flags.map(esc).join(' · ')}${audit.imageDate ? ` · Data EXIF: ${fmtShort(new Date(audit.imageDate))}` : ''}${audit.software ? ` · Software: ${esc(audit.software)}` : ''}</small>` : '<small class="post-audit-ok">Imagem com data EXIF dentro do limite.</small>'}</span>
+      <span class="grow"><b>${esc(displayName(p.user))} · ${esc(p.speciesName)}</b><small>Captura em ${captureDateLabel(p.captureDate)}${p.captureTime ? ` às ${fmtHour(p.captureTime)} (foto)` : ''} · enviada em ${fmtShort(p.created)} · ${esc(p.place || 'Local não informado')}${p.size > 0 ? ` · <b>${String(p.size).replace('.', ',')} cm</b>` : ''}${p.caption ? ` · ${esc(p.caption)}` : ''}</small>${flags.length ? `<small class="post-audit-warning" role="note">⚠ Verificação da imagem: ${flags.map(esc).join(' · ')}${audit.imageDate ? ` · Data EXIF: ${fmtShort(new Date(audit.imageDate))}` : ''}${audit.software ? ` · Software: ${esc(audit.software)}` : ''}</small>` : '<small class="post-audit-ok">Imagem com data EXIF dentro do limite.</small>'}</span>
       <span class="post-review-actions"><button class="btn btn-ghost review-edit-btn" type="button" data-post-review-act="edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Editar publicação</button><button class="btn btn-primary" type="button" data-post-review-act="approve">Validar pontos</button><button class="btn btn-danger" type="button" data-post-review-act="reject">Recusar pontos</button></span>
       <form class="review-edit-panel" data-review-form="reject-post" hidden novalidate><div class="field"><label>Motivo da recusa (visível ao membro)</label><textarea maxlength="500" rows="3" placeholder="Explique por que a pontuação foi recusada" required></textarea></div><div class="form-error" data-edit-error role="alert"></div><div class="form-actions"><button class="btn btn-danger" type="submit">Recusar e enviar mensagem</button><button class="btn btn-ghost" type="button" data-post-reject-cancel>Cancelar</button></div></form>
       <form class="review-edit-panel pq-edit" data-review-form="queue" hidden novalidate>
@@ -7784,235 +7837,20 @@ startupDone = true;
     } finally { autoAwardRunning = false; }
   }
 
-  /* ===== Campeonatos: aba Eventos ===== */
-  const STAT = { scheduled: 'Agendado', running: 'Em andamento', ended: 'Encerrado' };
-  const registered = (c, user = currentUser()) => Array.isArray(c.registrations) && c.registrations.includes(user);
-  const pendingRegistration = (c, user = currentUser()) => (Array.isArray(c.registrationRequests) ? c.registrationRequests : []).find(r => r.user === user) || null;
-  const lastRegistrationDecision = (c, user = currentUser()) => (Array.isArray(c.registrationHistory) ? c.registrationHistory : []).filter(r => r.user === user).sort((a, b) => (b.reviewed || 0) - (a.reviewed || 0))[0] || null;
-  const canAccessEvent = (c, user = currentUser()) => registered(c, user) || isAdmin();
-  const eventTitleControl = c => canAccessEvent(c)
-    ? `<button class="ev-open-title" type="button" data-open-event="${esc(c.id)}">${esc(c.name)}</button>`
-    : `<span class="ev-open-title ev-locked-title" title="Disponível após aprovação da inscrição">${esc(c.name)}</span>`;
-  const registrationOpen = c => Number.isFinite(c.registrationStart) && Number.isFinite(c.registrationEnd) && Date.now() >= c.registrationStart && Date.now() < c.registrationEnd && champStatus(c) === 'scheduled';
-  const regRange = c => Number.isFinite(c.registrationStart) && Number.isFinite(c.registrationEnd)
-    ? `${fmtDay(c.registrationStart)} a ${fmtDay(c.registrationEnd - 1)}` : 'Período de inscrição não definido';
-  let selectedEventId = null;
-  const eventBannerHTML = (c, cls = 'ev-banner') => champBanners[c.id]
-    ? `<img class="${cls}" src="${champBanners[c.id]}" alt="Banner de ${esc(c.name)}">`
-    : `<div class="${cls} ev-banner-missing" role="img" aria-label="Banner de ${esc(c.name)}">Banner pendente de atualização</div>`;
-  const eventDetailHTML = c => {
-    const st = champStatus(c), joined = registered(c), rows = champRankRows(c), roster = Array.isArray(c.registrations) ? c.registrations : null;
-    const prizes = Array.isArray(c.prizes) ? c.prizes : c.prize ? [{ title: '', description: c.prize }] : [];
-    const pendingJoin = pendingRegistration(c, currentUser());
-    const count = roster ? roster.length : 0, canJoin = registrationOpen(c) && !joined && !pendingJoin;
-    const status = st === 'running' ? 'Em andamento' : st === 'ended' ? 'Encerrado' : 'Agendado';
-    const prizesHTML = prizes.length ? `<ul class="ev-prize-list">${prizes.map(p => `<li>${p.title ? `<b>${esc(p.title)}</b>` : ''}<span>${esc(p.description || p.name || '')}</span></li>`).join('')}</ul>` : '<p class="ev-detail-copy">Prêmios não informados.</p>';
-    const rankHTML = rows.length ? `<ol class="ev-rank-list">${rows.map(r => `<li><span class="ev-rank-pos">${r.pos}º</span><span><b>${esc(displayName(r.user))}</b><small>${fmtNum(r.points)} pts · ${r.count} ${r.count === 1 ? 'captura' : 'capturas'}</small></span>${r.user === currentUser() ? '<span class="role-badge">Você</span>' : ''}</li>`).join('')}</ol>` : '<div class="empty-row">O ranking será atualizado com as capturas dos inscritos publicadas durante o campeonato.</div>';
-    const rosterHTML = roster && roster.length ? `<ul class="ev-rank-list">${roster.map(user => `<li><span class="ev-rank-pos">•</span><span><b>${esc(displayName(user))}</b>${user === currentUser() ? '<small>Você</small>' : ''}</span></li>`).join('')}</ul>`
-      : roster ? '<div class="empty-row">Ainda não há participantes inscritos.</div>' : '<div class="empty-row">Este campeonato foi criado antes do cadastro de inscrições.</div>';
-    const joinLabel = joined ? 'Inscrição confirmada' : pendingJoin ? 'Solicitação aguardando aprovação' : registrationOpen(c) ? 'Inscrições abertas' : st === 'running' || st === 'ended' ? 'Inscrições encerradas'
-      : !Number.isFinite(c.registrationStart) || !Number.isFinite(c.registrationEnd) ? 'Inscrição não configurada'
-      : Date.now() < c.registrationStart ? 'Inscrições ainda não abertas' : 'Inscrições encerradas';
-    return `<button class="btn btn-ghost ev-detail-back" type="button" data-events-back>← Voltar para eventos</button>
-      <article class="ev-hero">${eventBannerHTML(c, 'ev-detail-banner')}<div class="ev-detail-heading"><span class="req-status ${st === 'running' ? 'approved' : 'pending'}">${status}</span><h4>${esc(c.name)}</h4><p class="ev-detail-meta">${champRange(c)}${c.desc ? ` · ${esc(c.desc)}` : ''}</p></div>
-        <div class="ev-registration"><span><b>${joinLabel}${joined ? ' · você está participando' : ''}</b><small>${regRange(c)} · ${count} ${count === 1 ? 'inscrito' : 'inscritos'}</small></span>${canJoin ? `<button class="btn btn-primary" type="button" data-enroll="${esc(c.id)}">Solicitar inscrição</button>` : ''}</div>
-        <div class="ev-detail-grid"><section class="ev-detail-box"><h5>Prêmios</h5>${prizesHTML}</section><section class="ev-detail-box"><h5>Regras</h5><p class="ev-detail-copy">${c.rules ? esc(c.rules).replace(/\n/g, '<br>') : 'Regras não informadas.'}</p></section>
-          <section class="ev-detail-box"><h5>Ranking</h5><p class="muted">Publicações dos inscritos aprovados no Social Fish entre ${champRange(c)}.</p>${rankHTML}</section><section class="ev-detail-box"><h5>Participantes inscritos (${count})</h5>${rosterHTML}</section></div></article>`;
-  };
-  const eventSeasonLinkHTML = () => {
-    const season = currentRankSeason(), next = rankSchedulePeriods().filter(p => p.enabled && p.start > Date.now()).sort((a, b) => a.start - b.start)[0];
-    const period = season.continuous
-      ? `Acumulando desde ${season.start ? fmtDay(season.start) : 'o início do histórico'}${next ? ` · próxima temporada: ${esc(next.label)} a partir de ${fmtDay(next.start)}` : ''}`
-      : `Período: ${seasonRange(season)}`;
-    return `<button class="event-season-link" type="button" data-open-ranking><span><b>${season.continuous ? 'Ranking contínuo' : esc(season.label)}</b><small>${period}</small></span><span class="event-season-cta">Ver ranking →</span></button>`;
-  };
-  const renderEvents = () => {
-    const list = getChamps().sort((a, b) => b.start - a.start), me = currentUser();
-    const cur = activeChamp(), upcoming = list.filter(c => champStatus(c) === 'scheduled').sort((a, b) => a.start - b.start);
-    const selected = selectedEventId && list.find(c => c.id === selectedEventId && canAccessEvent(c));
-    if (selected) { $('eventsBody').innerHTML = eventSeasonLinkHTML() + eventDetailHTML(selected); return; }
-    selectedEventId = null;
-    let html = '';
-    if (cur) {
-      const mine = registered(cur, me) ? rankRows('points').find(r => r.user === me) : null;
-      html += `<article class="ev-hero running">${eventBannerHTML(cur)}<span class="req-status approved">Em andamento</span>${eventTitleControl(cur)}
-        ${cur.desc ? `<p>${esc(cur.desc)}</p>` : ''}<p class="muted">${champRange(cur)} · termina em ${daysUntil(cur.end)} ${daysUntil(cur.end) === 1 ? 'dia' : 'dias'}</p>
-        <div class="ev-row"><span>${mine ? `Sua posição: <b>${mine.pos}º</b> · ${fmtNum(mine.points)} pts` : registered(cur, me) ? 'Você está inscrito. Publique capturas no Social Fish para entrar no ranking.' : isAdmin() ? 'Acompanhe a classificação dos inscritos na página do evento.' : 'Acesso disponível após a aprovação da inscrição.'}</span>${canAccessEvent(cur) ? `<button class="btn btn-primary" type="button" data-open-event="${esc(cur.id)}">Acessar evento</button>` : ''}<button class="btn btn-ghost" type="button" data-champ-ranking="${esc(cur.id)}">Ver ranking</button></div>
-        <div class="ev-registration"><span><b>${registered(cur, me) ? 'Inscrição aprovada' : pendingRegistration(cur, me) ? 'Solicitação aguardando aprovação' : isAdmin() ? 'Evento em andamento' : 'Acesso restrito a participantes inscritos'}</b><small>Período: ${regRange(cur)} · ${Array.isArray(cur.registrations) ? cur.registrations.length : '—'} inscritos</small></span></div></article>`;
-    }
-    upcoming.forEach(c => {
-      const open = registrationOpen(c), joined = registered(c, me), pending = pendingRegistration(c, me), decision = lastRegistrationDecision(c, me), count = Array.isArray(c.registrations) ? c.registrations.length : 0;
-      const state = !Number.isFinite(c.registrationStart) || !Number.isFinite(c.registrationEnd) ? 'Inscrição ainda não configurada'
-        : pending ? 'Solicitação aguardando aprovação' : decision && decision.status === 'rejected' ? 'Solicitação recusada'
-        : open ? 'Inscrições abertas' : Date.now() < c.registrationStart ? 'Inscrições ainda não abertas' : 'Inscrições encerradas';
-      const timing = Number.isFinite(c.registrationStart) && Number.isFinite(c.registrationEnd)
-        ? `Período: ${regRange(c)}` : 'A administração precisa definir o período de inscrição.';
-      html += `<article class="ev-hero">${eventBannerHTML(c)}<span class="req-status pending">Agendado</span>${eventTitleControl(c)}${c.desc ? `<p>${esc(c.desc)}</p>` : ''}<p class="muted">${champRange(c)} · começa em ${daysUntil(c.start)} ${daysUntil(c.start) === 1 ? 'dia' : 'dias'}</p>
-        <div class="ev-registration"><span><b>${joined ? 'Inscrição aprovada' : state}</b><small>${timing} · ${count} ${count === 1 ? 'inscrito' : 'inscritos'}</small></span>${canAccessEvent(c) ? `<button class="btn btn-ghost" type="button" data-open-event="${esc(c.id)}">Acessar evento</button>` : ''}
-        ${open && !joined && !pending ? `<button class="btn btn-primary" type="button" data-enroll="${esc(c.id)}">${decision && decision.status === 'rejected' ? 'Solicitar novamente' : 'Solicitar inscrição'}</button>` : ''}</div></article>`;
-    });
-    const past = list.filter(c => champStatus(c) === 'ended');
-    if (past.length) html += `<h4 class="req-title">Campeonatos encerrados</h4><ul class="admin-list req-list">${past.map(c => `<li><span class="grow"><b>${esc(c.name)}</b><small>${champRange(c)}${c.champion ? ` · campeão: ${esc(displayName(c.champion.user))} (${fmtNum(c.champion.points)} pts)` : ' · sem publicações'}</small></span>${canAccessEvent(c) ? `<button class="btn btn-ghost" type="button" data-open-event="${esc(c.id)}">Ver evento</button>` : '<span class="muted">Acesso restrito a inscritos</span>'}${c.champion ? `<button class="btn btn-ghost" type="button" data-card-user="${esc(c.champion.user)}">Ver carta</button>` : ''}</li>`).join('')}</ul>`;
-    $('eventsBody').innerHTML = eventSeasonLinkHTML() + (html || '<div class="empty"><h4>Nenhum evento no momento</h4><p>Quando a administração abrir um campeonato, ele aparece aqui com as datas e o ranking.</p></div>');
-    $('eventsBody').querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.goto)));
-  };
-  $('eventsBody').addEventListener('click', e => {
-    if (e.target.closest('[data-open-ranking]')) { selectedEventId = null; showTab('ranking'); resetTabHome('ranking'); return; }
-    const champRank = e.target.closest('[data-champ-ranking]');
-    if (champRank) { rankChampId = champRank.dataset.champRanking; showTab('ranking'); rankScope = 'champ'; setRankView('current'); renderRanking(); return; }
-    const back = e.target.closest('[data-events-back]');
-    if (back) { selectedEventId = null; renderEvents(); return; }
-    const open = e.target.closest('[data-open-event]');
-    if (open) {
-      const c = getChamps().find(x => x.id === open.dataset.openEvent);
-      if (c && canAccessEvent(c)) selectedEventId = c.id;
-      renderEvents(); return;
-    }
-    const b = e.target.closest('[data-enroll]'); if (!b) return;
-    const list = getChamps(), c = list.find(x => x.id === b.dataset.enroll), user = currentUser();
-    if (!c || !user || !registrationOpen(c) || registered(c, user) || pendingRegistration(c, user)) { renderEvents(); return; }
-    c.registrationRequests = Array.isArray(c.registrationRequests) ? c.registrationRequests : [];
-    c.registrationRequests.push({ id: uid(), user, created: Date.now() });
-    saveChamps(list); renderAll();
-    showToast(`Solicitação de inscrição enviada para <b>${esc(c.name)}</b>.`);
-  });
-
-  /* ===== Campeonatos: administração ===== */
-  let editingChamp = null;
-  const dayStart = v => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
-  const toInput = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const offsetDate = days => { const d = new Date(); d.setDate(d.getDate() + days); return toInput(d.getTime()); };
-  let bannerPreviewUrl = null;
-  const paintChampBanner = src => { $('chBannerPreview').style.backgroundImage = src ? `url("${src}")` : ''; };
-  const readPrizeRows = () => [...$('chPrizes').querySelectorAll('.ch-prize-row')].map(row => ({
-    title: row.querySelector('[data-prize-title]').value.trim(),
-    description: row.querySelector('[data-prize-description]').value.trim()
-  }));
-  const readPrizeFields = () => readPrizeRows().filter(p => p.title || p.description);
-  const renderPrizeFields = prizes => {
-    const rows = prizes && prizes.length ? prizes : [{ title: '', description: '' }];
-    $('chPrizes').innerHTML = rows.map((p, i) => `<div class="ch-prize-row" data-prize-row="${i}">
-      <div class="field"><label for="chPrizeTitle${i}">Categoria ou colocação <span class="muted">(opcional)</span></label><input id="chPrizeTitle${i}" data-prize-title maxlength="60" value="${esc(p.title || p.place || '')}" placeholder="Ex.: 1º lugar"></div>
-      <div class="field"><label for="chPrizeDescription${i}">Prêmio</label><input id="chPrizeDescription${i}" data-prize-description maxlength="240" value="${esc(p.description || p.name || '')}" placeholder="Ex.: Kit de jigs"></div>
-      <button class="btn btn-ghost" type="button" data-remove-prize="${i}" aria-label="Remover prêmio ${i + 1}" ${rows.length === 1 ? 'disabled' : ''}>Remover</button></div>`).join('');
-  };
-  const openChampForm = c => {
-    editingChamp = c ? c.id : null;
-    $('chFormTitle').textContent = c ? `Editar: ${c.name}` : 'Novo campeonato';
-    $('chName').value = c ? c.name : ''; $('chDesc').value = c ? c.desc || '' : '';
-    renderPrizeFields(c && Array.isArray(c.prizes) ? c.prizes : c && c.prize ? [{ title: '', description: c.prize }] : []);
-    $('chRules').value = c ? c.rules || '' : '';
-    $('chStart').value = c ? toInput(c.start) : offsetDate(7); $('chEnd').value = c ? toInput(c.end - 1) : '';
-    $('chRegStart').value = c && Number.isFinite(c.registrationStart) ? toInput(c.registrationStart) : c ? offsetDate(0) : offsetDate(0);
-    $('chRegEnd').value = c && Number.isFinite(c.registrationEnd) ? toInput(c.registrationEnd - 1) : c ? '' : offsetDate(6);
-    $('chBanner').value = ''; paintChampBanner(c ? champBanners[c.id] : '');
-    const locked = !!c && champStatus(c) !== 'scheduled';
-    $('chStart').disabled = locked; $('chRegStart').disabled = locked; $('chRegEnd').disabled = locked;
-    $('chError').textContent = ''; $('champForm').hidden = false; $('champNew').hidden = true; softFocus($('chName'));
-  };
-  const closeChampForm = () => {
-    $('champForm').hidden = true; $('champNew').hidden = false; editingChamp = null;
-    if (bannerPreviewUrl) { URL.revokeObjectURL(bannerPreviewUrl); bannerPreviewUrl = null; }
-    $('chBanner').value = ''; paintChampBanner('');
-  };
-  $('chBanner').addEventListener('change', () => {
-    const file = $('chBanner').files && $('chBanner').files[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      if (bannerPreviewUrl) { URL.revokeObjectURL(bannerPreviewUrl); bannerPreviewUrl = null; }
-      paintChampBanner(editingChamp ? champBanners[editingChamp] : '');
-      $('chError').textContent = 'O banner precisa ser um arquivo de imagem.'; $('chBanner').value = ''; return;
-    }
-    if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
-    bannerPreviewUrl = URL.createObjectURL(file); paintChampBanner(bannerPreviewUrl); $('chError').textContent = '';
-  });
-  $('chPrizeAdd').addEventListener('click', () => { if (isAdmin()) renderPrizeFields([...readPrizeRows(), { title: '', description: '' }]); });
-  $('chPrizes').addEventListener('click', e => {
-    const b = e.target.closest('[data-remove-prize]'); if (!b || !isAdmin()) return;
-    const rows = readPrizeRows(), index = Number(b.dataset.removePrize);
-    if (rows.length > 1) rows.splice(index, 1);
-    renderPrizeFields(rows);
-  });
-  $('champNew').addEventListener('click', () => { if (isAdmin()) openChampForm(null); });
-  $('chCancel').addEventListener('click', closeChampForm);
-  $('champForm').addEventListener('submit', async e => { if (!isAdmin()) return;
-    e.preventDefault();
-    const err = $('chError'), name = $('chName').value.trim(), desc = $('chDesc').value.trim(), prizes = readPrizeFields(), rules = $('chRules').value.trim();
-    if (!name) { err.textContent = 'Informe o nome do campeonato.'; $('chName').focus(); return; }
-    if (!prizes.length) { err.textContent = 'Cadastre ao menos um prêmio.'; $('chPrizeAdd').focus(); return; }
-    if (prizes.some(p => !p.description)) { err.textContent = 'Preencha a descrição de cada prêmio cadastrado.'; [...$('chPrizes').querySelectorAll('[data-prize-description]')].find(input => !input.value.trim())?.focus(); return; }
-    if (!$('chStart').value || !$('chEnd').value) { err.textContent = 'Informe as datas de início e de término do campeonato.'; return; }
-    const list = getChamps(), old = list.find(c => c.id === editingChamp);
-    const locked = !!old && champStatus(old) !== 'scheduled';
-    if (!locked && (!$('chRegStart').value || !$('chRegEnd').value)) { err.textContent = 'Informe a abertura e o encerramento das inscrições.'; return; }
-    const start = old && champStatus(old) !== 'scheduled' ? old.start : dayStart($('chStart').value);
-    const end = dayStart($('chEnd').value) + 86400000; // término inclui o dia inteiro
-    const registrationStart = old && champStatus(old) !== 'scheduled' ? old.registrationStart : dayStart($('chRegStart').value);
-    const registrationEnd = old && champStatus(old) !== 'scheduled' ? old.registrationEnd : dayStart($('chRegEnd').value) + 86400000;
-    if (end <= start) { err.textContent = 'A data de término precisa ser igual ou posterior à de início.'; return; }
-    if (!locked && registrationEnd <= registrationStart) { err.textContent = 'O encerramento das inscrições precisa ser igual ou posterior à abertura.'; return; }
-    if (!locked && registrationEnd > start) { err.textContent = 'As inscrições precisam encerrar até o dia anterior ao início do campeonato.'; return; }
-    if (!old && registrationStart < dayStart(toInput(Date.now()))) { err.textContent = 'A abertura das inscrições precisa ser hoje ou depois.'; return; }
-    if (end <= Date.now() && (!old || champStatus(old) !== 'ended')) { err.textContent = 'A data de término precisa ser hoje ou depois.'; return; }
-    const clash = list.find(c => c.id !== editingChamp && start < c.end && end > c.start);
-    if (clash) { err.textContent = `As datas se sobrepõem a "${clash.name}" (${champRange(clash)}). Só pode haver um campeonato por vez.`; return; }
-    const bannerFile = $('chBanner').files && $('chBanner').files[0];
-    let banner = old ? champBanners[old.id] : '';
-    if (bannerFile && !bannerFile.type.startsWith('image/')) { err.textContent = 'O banner precisa ser um arquivo de imagem.'; $('chBanner').focus(); return; }
-    if (bannerFile) {
-      try { banner = await resizeImage(bannerFile, 1280, .74); }
-      catch(_) { err.textContent = 'Não foi possível processar o banner. Tente outra imagem.'; return; }
-    }
-    if (!banner) { err.textContent = 'Adicione um banner para este evento.'; $('chBanner').focus(); return; }
-    const champId = old ? old.id : uid();
-    if (bannerFile) {
-      try { await setChampBanner(champId, banner); }
-      catch(_) { err.textContent = 'Não foi possível salvar o banner. Verifique o espaço disponível no navegador.'; return; }
-    }
-    if (old) {
-      Object.assign(old, { name, desc, prizes, rules, start, end });
-      if (!locked) Object.assign(old, { registrationStart, registrationEnd, registrations: Array.isArray(old.registrations) ? old.registrations : [] });
-    }
-    else list.push({ id: champId, name, desc, prizes, rules, start, end, registrationStart, registrationEnd, registrations: [], created: Date.now() });
-    saveChamps(list); closeChampForm();
-    $('champSaved').textContent = old ? `"${name}" atualizado.` : `"${name}" criado.`;
-    renderAll(); renderChampion();
-  });
-  const renderAward = () => {
-    if (!isAdmin()) return;
-    const list = getChamps().sort((a, b) => b.start - a.start), cur = activeChamp(), leader = rankRows('points')[0];
-    $('awardNow').innerHTML = cur
-      ? `<div><small>Em andamento</small><b>${esc(cur.name)}</b><span>${champRange(cur)} · termina em ${daysUntil(cur.end)} ${daysUntil(cur.end) === 1 ? 'dia' : 'dias'}</span></div>
-         <div><small>Líder agora</small><b>${leader ? esc(displayName(leader.user)) : '—'}</b><span>${leader ? fmtNum(leader.points) + ' pts · ' + leader.count + (leader.count === 1 ? ' captura' : ' capturas') : 'Sem capturas validadas dos inscritos'}</span></div>`
-      : `<div class="none"><small>Nenhum campeonato em andamento</small><b>Sem classificação de campeonato</b><span>O ranking geral permanece disponível. A classificação do campeonato aparece na página do evento.</span></div>`;
-    $('champList').innerHTML = list.length ? list.map(c => { const st = champStatus(c);
-      return `<li><span class="grow"><b>${esc(c.name)}</b><small>${champRange(c)} · inscrições: ${regRange(c)} · ${Array.isArray(c.registrations) ? c.registrations.length : 0} inscritos · banner ${champBanners[c.id] ? 'adicionado' : 'pendente'}${st === 'ended' ? (c.champion ? ` · campeão: ${esc(displayName(c.champion.user))} (${fmtNum(c.champion.points)} pts)` : ' · sem publicações') : ''}</small></span>
-        <span class="req-status ${st === 'running' ? 'approved' : st === 'scheduled' ? 'pending' : ''}">${STAT[st]}</span>
-        ${st !== 'ended' ? `<button class="btn btn-ghost" type="button" data-ch-act="edit" data-ch="${esc(c.id)}">Editar</button>` : ''}
-        ${st === 'running' ? `<button class="btn btn-danger" type="button" data-ch-act="close" data-ch="${esc(c.id)}">Encerrar agora</button>` : ''}
-        <button class="btn btn-danger" type="button" data-ch-act="delete" data-ch="${esc(c.id)}">Excluir evento</button></li>`; }).join('')
-      : '<li class="empty-row">Nenhum campeonato criado ainda.</li>';
-  };
-  $('champList').addEventListener('click', async e => { if (!isAdmin()) return;
-    const b = e.target.closest('[data-ch-act]'); if (!b) return;
-    const list = getChamps(), c = list.find(x => x.id === b.dataset.ch); if (!c) return;
-    $('champSaved').textContent = '';
-    if (b.dataset.chAct === 'edit') return openChampForm(c);
-    if (b.dataset.chAct === 'close') {
-      if (!(await askConfirm(`Encerrar "${c.name}" agora? O 1º lugar em pontos entre os inscritos será registrado como campeão e a classificação deste campeonato será encerrada.`, { danger: true, confirmText: 'Encerrar evento' }))) return;
-      c.end = Date.now(); saveChamps(list); $('champSaved').textContent = `"${c.name}" encerrado.`;
-    }
-    if (b.dataset.chAct === 'delete') {
-      if (!(await askConfirm(`Excluir o evento "${c.name}" por completo? Serão removidos o campeonato, as inscrições e solicitações, o resultado e o banner. Esta ação não pode ser desfeita.`, { danger: true, confirmText: 'Excluir evento' }))) return;
-      if (!saveChamps(list.filter(x => x.id !== c.id))) { await showNotice('Não foi possível excluir o evento.'); return; }
-      try { await setChampBanner(c.id, null); }
-      catch(_) { saveChamps(list); await showNotice('Não foi possível remover o banner. O evento foi mantido.'); return; }
-      if (selectedEventId === c.id) selectedEventId = null;
-      if (editingChamp === c.id) closeChampForm();
-      $('champSaved').textContent = `"${c.name}" e seus dados foram excluídos.`;
-    }
-    renderChampion(); renderAll();
-  });
+  /* ===== Campeonatos: Arena Ajing e administração (arquivo campeonatos.js, carregado sob demanda) ===== */
+  const CHAMP_MOD_V = '1';
+  let champMod = null, champModLoading = null;
+  const isShown = el => !!el && el.getClientRects().length > 0;
+  const openChampRanking = id => { rankChampId = id; showTab('ranking'); rankScope = 'champ'; setRankView('current'); renderRanking(); };
+  const champCtx = () => ({ $, activeChamp, askConfirm, champRange, champRankRows, champStatus, currentRankSeason, currentUser, daysUntil, displayName, esc, fmtDay, fmtNum, getChamps, isAdmin, rankRows, rankSchedulePeriods, renderAll, renderChampion, renderRanking, resetTabHome, resizeImage, saveChamps, seasonRange, setChampBanner, setRankView, showNotice, showTab, showToast, softFocus, uid, openChampRanking,
+    fmtHour, champDeadline, champPosts, champPostInPeriod, getSpecies, isPostScored, postImgAttrs, openPostView, settleChamps, champHasSizeComp, CHAMP_POST_GRACE,
+    posts: () => posts, champBanners: () => champBanners });
+  const loadChampMod = () => champModLoading || (champModLoading = import(`./campeonatos.js?v=${CHAMP_MOD_V}`)
+    .then(m => { champMod = m.init(champCtx()); champMod.renderEvents(); champMod.renderAward(); return champMod; })
+    .catch(err => { champModLoading = null; console.warn('Campeonatos:', err); throw err; }));
+  const champScreenShown = () => !membersPage.hidden && (isShown(document.querySelector('[data-panel="events"]')) || isShown(document.querySelector('[data-admin-panel="award"]')));
+  const renderEvents = () => { if (champMod) champMod.renderEvents(); else if (champScreenShown()) loadChampMod().catch(() => {}); };
+  const renderAward = () => { if (champMod) champMod.renderAward(); else if (champScreenShown()) loadChampMod().catch(() => {}); };
 
   /* ===== Renderização geral ===== */
   const resetTabHome = name => {
@@ -8033,7 +7871,7 @@ startupDone = true;
     } else if (name === 'species') {
       const needsRender = habFilter !== 'all'; habFilter = 'all'; if (needsRender) renderSpecies();
     } else if (name === 'events') {
-      const needsRender = selectedEventId !== null; selectedEventId = null; if (needsRender) renderEvents();
+      if (champMod) champMod.resetSelection();
     } else if (name === 'profile') {
       if (!$('profileForm').hidden) $('cancelEdit').click();
       if (!$('passForm').hidden) $('passCancel').click();
