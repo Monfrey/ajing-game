@@ -13,7 +13,7 @@ export function init(ctx) {
                         species: [ids] (filtro opcional de maior/menor), overall: bool (desafio),
                         categories: [{ id, name, desc, color, icon, active }] (desafio) }]
        speciesIndex: { espécie: 'competição:categoria' } — cada espécie aponta para uma única categoria
-       championFrom: 'points' | chave de resultado · results: resultados registrados ao fim do prazo
+       results: vencedor de cada competição (e categoria), registrado ao fim do prazo — cada um é um campeão
      Captura válida = publicação aprovada de inscrito, com hora da foto dentro do período
      (regra aplicada por champPosts no index.html). A espécie vem da própria publicação.
      ===================================================================== */
@@ -22,6 +22,7 @@ export function init(ctx) {
     biggest: { label: 'Maior peixe', hint: 'Maior tamanho informado (cm) entre as capturas válidas de cada participante.' },
     smallest: { label: 'Menor peixe', hint: 'Menor tamanho informado (cm) entre as capturas válidas de cada participante.' },
     count: { label: 'Maior quantidade', hint: 'Total de capturas válidas de cada participante durante o campeonato.' },
+    points: { label: 'Maior pontuação', hint: 'Soma dos pontos das capturas válidas, como no ranking. Inclua esta competição se o campeonato também tiver campeão por pontuação.' },
     species: { label: 'Desafio de espécies', hint: 'Quem completa primeiro as espécies de cada categoria. Cada espécie conta uma vez por participante.' }
   };
   const CAT_COLORS = ['#0a7ea4', '#e0532b', '#16a34a', '#b7791f', '#7c3aed', '#db2777', '#0f766e'];
@@ -91,20 +92,22 @@ export function init(ctx) {
   const resultOptions = c => activeComps(c).flatMap(k => k.type === 'species'
     ? [...(k.overall ? [{ key: `${k.id}:overall`, label: `${k.name} · ranking geral` }] : []), ...activeCats(k).map(cat => ({ key: `${k.id}:${cat.id}`, label: `${k.name} · ${cat.name}` }))]
     : [{ key: k.id, label: k.name }]);
+  const pointsRanking = c => champRankRows(c, 'points');
   const computeResults = c => {
-    const entries = validEntries(c), first = firstCatches(c, entries), out = {};
+    const entries = validEntries(c), first = firstCatches(c, entries), out = {}, labels = Object.fromEntries(resultOptions(c).map(o => [o.key, o.label]));
+    const put = (key, r) => { out[key] = r ? { label: labels[key] || '', ...r } : { label: labels[key] || '', user: null }; };
     activeComps(c).forEach(k => {
-      if (k.type === 'biggest' || k.type === 'smallest') { const w = sizeRanking(c, k, entries)[0]; out[k.id] = w ? { user: w.user, value: w.size, at: w.time, posts: [w.post.id] } : { user: null }; }
-      else if (k.type === 'count') { const w = countRanking(c, k, entries)[0]; out[k.id] = w && w.count ? { user: w.user, value: w.count, at: w.time, posts: w.posts } : { user: null }; }
+      if (k.type === 'biggest' || k.type === 'smallest') { const w = sizeRanking(c, k, entries)[0]; put(k.id, w && { user: w.user, value: w.size, unit: 'cm', at: w.time, posts: [w.post.id] }); }
+      else if (k.type === 'count') { const w = countRanking(c, k, entries)[0]; put(k.id, w && w.count && { user: w.user, value: w.count, unit: w.count === 1 ? 'captura' : 'capturas', at: w.time, posts: w.posts }); }
+      else if (k.type === 'points') { const w = pointsRanking(c)[0]; put(k.id, w && w.points > 0 && { user: w.user, value: w.points, unit: 'pts' }); }
       else {
         activeCats(k).forEach(cat => {
           const r = categoryRanking(c, k, cat, first), w = r.winner;
-          out[`${k.id}:${cat.id}`] = w ? { user: w.user, value: w.score, at: w.time, category: cat.name, species: w.done.map(p => p.speciesId), posts: w.done.map(p => p.id) } : { user: null };
+          put(`${k.id}:${cat.id}`, w && { user: w.user, value: w.score, unit: w.score === 1 ? 'espécie' : 'espécies', at: w.time, category: cat.name, species: w.done.map(p => p.speciesId), posts: w.done.map(p => p.id) });
         });
-        if (k.overall) { const w = overallRanking(c, k, first).rows[0]; out[`${k.id}:overall`] = w && w.score ? { user: w.user, value: w.score, at: w.time } : { user: null }; }
+        if (k.overall) { const w = overallRanking(c, k, first).rows[0]; put(`${k.id}:overall`, w && w.score && { user: w.user, value: w.score, unit: w.score === 1 ? 'espécie' : 'espécies', at: w.time }); }
       }
     });
-    if (c.championFrom && c.championFrom !== 'points' && !out[c.championFrom]) out[c.championFrom] = { user: null };
     return out;
   };
   // Registro dos resultados (administrador): após o prazo de envio, sem capturas aguardando validação.
@@ -146,24 +149,78 @@ export function init(ctx) {
     let sel = catTab[k.id]; if (sel !== 'overall' && !cats.some(x => x.id === sel)) sel = cats[0].id; if (sel === 'overall' && !k.overall) sel = cats[0].id; catTab[k.id] = sel;
     const tabs = `<div class="cmp-cats" role="tablist">${cats.map(cat => `<button type="button" role="tab" data-cat-tab="${esc(cat.id)}" data-comp="${esc(k.id)}" aria-selected="${sel === cat.id}">${catLabel(cat)}</button>`).join('')}${k.overall ? `<button type="button" role="tab" data-cat-tab="overall" data-comp="${esc(k.id)}" aria-selected="${sel === 'overall'}">Ranking geral</button>` : ''}</div>`;
     if (sel === 'overall') {
-      const o = overallRanking(c, k, first);
-      return tabs + `<p class="muted cmp-note">Soma das espécies diferentes concluídas em todas as categorias (${o.total} no total). Empate: vale quem chegou primeiro ao total.</p>
+      const o = overallRanking(c, k, first), top = o.rows[0];
+      const lastPost = top && top.score ? latestOf(o.cats.flatMap(x => (x.r.rows.find(rr => rr.user === top.user) || { done: [] }).done.map(p => p.id))) : null;
+      return tabs + leaderHL(`${c.id}|${k.id}|overall`, top && top.score && { user: top.user, value: `${top.score} de ${top.total} espécies`, sub: 'Ranking geral', post: lastPost }) + `<p class="muted cmp-note">Soma das espécies diferentes concluídas em todas as categorias (${o.total} no total). Empate: vale quem chegou primeiro ao total.</p>
         <div class="cmp-table-wrap"><table class="cmp-table"><thead><tr><th>#</th><th>Participante</th>${o.cats.map(x => `<th>${catLabel(x.cat)}</th>`).join('')}<th>Total</th></tr></thead>
         <tbody>${o.rows.map(r => `<tr class="${r.user === me ? 'me' : ''}"><td>${r.pos}º</td><td>${userCell(r.user)}</td>${r.per.map(n => `<td>${n}</td>`).join('')}<td><b>${r.score}</b></td></tr>`).join('')}</tbody></table></div>`;
     }
     const cat = cats.find(x => x.id === sel), r = categoryRanking(c, k, cat, first), mine = r.rows.find(x => x.user === me);
-    return tabs + (cat.desc ? `<p class="cmp-cat-desc">${esc(cat.desc)}</p>` : '')
+    return tabs + (cat.desc ? `<p class="cmp-cat-desc">${esc(cat.desc)}</p>` : '') + catLeaderHL(c, k, `${c.id}|${k.id}|${cat.id}`, r)
       + (r.winner ? `<div class="cmp-champion"><span aria-hidden="true">🏆</span><span><b>Campeão: ${esc(displayName(r.winner.user))}</b><small>Completou as ${r.total} espécies em ${fmtDT(r.winner.time)}</small></span></div>` : '')
       + `<p class="muted cmp-note">${r.total} ${r.total === 1 ? 'espécie obrigatória' : 'espécies obrigatórias'}: ${r.req.map(sp => esc(speciesName(sp))).join(', ') || '—'}. Cada espécie conta uma vez; empate: vale quem chegou primeiro a essa quantidade.</p>`
       + (mine ? `<div class="cmp-mine"><div class="cmp-mine-head"><b>Seu progresso</b><span>${mine.score} de ${r.total}</span>${bar(mine.score, r.total)}</div>${checklistHTML(mine)}</div>` : '')
       + (r.rows.length ? `<ol class="cmp-list cmp-sp">${r.rows.map(x => `<li class="${x.pos === 1 && x.score ? 'lead' : ''}"><details><summary><span class="ev-rank-pos">${x.pos}º</span><span class="grow">${userCell(x.user)}<small>${x.score} de ${r.total}${x.score ? ` · alcançado em ${fmtDT(x.time)}` : ''}${x.complete ? ' · completo' : ''}</small></span>${bar(x.score, r.total)}</summary>${checklistHTML(x)}</details></li>`).join('')}</ol>`
         : '<div class="empty-row">Ainda não há participantes inscritos.</div>');
   };
+  const pointsHTML = (c, k) => {
+    const rows = pointsRanking(c);
+    return `<p class="muted cmp-note">Pontos das capturas válidas, como no ranking. Empate: maior número de capturas.</p>`
+      + (rows.length ? `<ol class="cmp-list">${rows.map(r => `<li class="${r.pos === 1 && r.points ? 'lead' : ''}"><span class="ev-rank-pos">${r.pos}º</span><span class="grow">${userCell(r.user)}<small>${r.count} ${r.count === 1 ? 'captura' : 'capturas'}</small></span><span class="cmp-val">${fmtNum(r.points)} pts</span></li>`).join('')}</ol>`
+        : '<div class="empty-row">Ainda não há participantes.</div>');
+  };
+  const titleValue = r => r.value == null ? '' : r.unit === 'cm' ? cm(r.value) : r.unit === 'pts' ? `${fmtNum(r.value)} pts` : `${r.value} ${r.unit || ''}`.trim();
+  const championBanner = (c, key) => { const r = c.settled && c.results && c.results[key]; return r && r.user ? `<div class="cmp-champion"><span aria-hidden="true">🏆</span><span><b>Campeão: ${esc(displayName(r.user))}</b><small>${esc(r.label || '')}${titleValue(r) ? ` · ${esc(titleValue(r))}` : ''}</small></span></div>` : ''; };
+  // resumo dos campeões (listas da Arena e da administração)
+  const champSummary = c => {
+    if (Array.isArray(c.champions)) return c.champions.length ? ` · ${c.champions.length === 1 ? 'campeão' : 'campeões'}: ${c.champions.map(t => `${esc(displayName(t.user))} (${esc(t.title)})`).join(', ')}` : ' · sem campeões';
+    return c.champion ? ` · campeão: ${esc(displayName(c.champion.user))} (${fmtNum(c.champion.points)} pts)` : ' · sem publicações';
+  };
+  /* ----- Destaque do 1º colocado: carta do membro + foto do peixe (escala menor), atualizado a cada mudança ----- */
+  const lastLeader = new Map(); // chave da competição/categoria → líder da última vez (para o aviso "Novo líder!")
+  const latestOf = ids => ids.map(id => ctx.posts().find(p => p.id === id)).filter(Boolean).sort((a, b) => shotTime(b) - shotTime(a))[0] || null;
+  // durante o campeonato: sem coroa, troféu ou "1º lugar"; depois do encerramento, "Campeão"
+  let hlEnded = false;
+  const leaderHL = (key, info) => {
+    if (!info || !info.user) return `<div class="cmp-hl empty"><span class="cmp-hl-wait" aria-hidden="true">🎣</span><span><b>Ninguém na liderança ainda</b><small>A primeira captura válida assume o destaque.</small></span></div>`;
+    // "Novo líder!" fica alguns segundos (a tela pode ser redesenhada mais de uma vez quando chega uma captura)
+    const st = lastLeader.get(key); let isNew = false;
+    if (!st) lastLeader.set(key, { user: info.user, at: 0 });
+    else if (st.user !== info.user) { lastLeader.set(key, { user: info.user, at: Date.now() }); isNew = !hlEnded; }
+    else isNew = !hlEnded && Date.now() - st.at < 6000;
+    const tag = hlEnded ? '🏆 Campeão' : isNew ? 'Novo líder!' : '';
+    return `<div class="cmp-hl${isNew ? ' is-new' : ''}" data-hl="${esc(key)}">
+      <div class="cmp-hl-card${hlEnded ? ' won' : ''}" data-card-user="${esc(info.user)}" data-hl-user="${esc(info.user)}" role="button" tabindex="0" aria-label="Ver carta de ${esc(displayName(info.user))}"></div>
+      <div class="cmp-hl-info">${tag ? `<span class="cmp-hl-tag">${tag}</span>` : ''}<b class="cmp-hl-name">${esc(displayName(info.user))}</b>
+        <span class="cmp-hl-value">${esc(info.value)}</span>${info.sub ? `<small>${esc(info.sub)}</small>` : ''}</div>
+      ${info.post ? `<button class="cmp-hl-photo" type="button" data-open-post="${esc(info.post.id)}" aria-label="Ver a captura em destaque"><img ${postImgAttrs(info.post, 'thumb')} alt=""><span>${esc(info.post.speciesName)}</span></button>` : ''}
+    </div>`;
+  };
+  // preenche as cartas do destaque depois que a tela é desenhada
+  const fillHighlights = root => (root || document).querySelectorAll('[data-hl-user]:empty').forEach(slot => {
+    try { const card = ctx.champCardClone(slot.dataset.hlUser, null); if (!slot.classList.contains('won')) card.querySelectorAll('.champ-holo').forEach(el => el.classList.remove('champ-holo')); slot.appendChild(card); } catch (_) {}
+  });
+  const pointsLeaderHL = c => {
+    const r = champRankRows(c, 'points')[0];
+    if (!r || !r.points) return leaderHL(`${c.id}|points`, null);
+    const mine = validEntries(c).filter(p => p.user === r.user);
+    const best = mine.sort((a, b) => (Number(b.points) || 0) - (Number(a.points) || 0) || shotTime(b) - shotTime(a))[0] || null;
+    return leaderHL(`${c.id}|points`, { user: r.user, value: `${fmtNum(r.points)} pts`, sub: `${r.count} ${r.count === 1 ? 'captura' : 'capturas'}`, post: best });
+  };
+  const compLeaderHL = (c, k) => {
+    const key = `${c.id}|${k.id}`;
+    if (k.type === 'biggest' || k.type === 'smallest') { const r = sizeRanking(c, k)[0]; return leaderHL(key, r && { user: r.user, value: cm(r.size), sub: `${r.post.speciesName} · ${fmtDT(r.time)}`, post: r.post }); }
+    if (k.type === 'count') { const r = countRanking(c, k)[0]; return leaderHL(key, r && r.count && { user: r.user, value: `${r.count} ${r.count === 1 ? 'captura' : 'capturas'}`, sub: 'Última captura em destaque', post: latestOf(r.posts) }); }
+    if (k.type === 'points') return pointsLeaderHL(c).replace(`data-hl="${esc(c.id)}|points"`, `data-hl="${esc(key)}"`);
+    return '';
+  };
+  const catLeaderHL = (c, k, key, r) => { const top = r.rows[0]; return leaderHL(key, top && top.score && { user: top.user, value: `${top.score} de ${top.total} ${top.total === 1 ? 'espécie' : 'espécies'}`, sub: top.complete ? 'Categoria completa' : 'Última espécie em destaque', post: top.done.slice().sort((a, b) => shotTime(b) - shotTime(a))[0] || null }); };
   const competitionsHTML = c => {
     const comps = activeComps(c); if (!comps.length) return '';
+    hlEnded = champStatus(c) === 'ended' && !!c.settled;
     let sel = compTab[c.id]; if (!comps.some(k => k.id === sel)) sel = comps[0].id; compTab[c.id] = sel;
     const k = comps.find(x => x.id === sel);
-    const body = k.type === 'species' ? speciesHTML(c, k) : k.type === 'count' ? countHTML(c, k) : sizeHTML(c, k);
+    const body = (k.type === 'species' ? '' : championBanner(c, k.id) + compLeaderHL(c, k)) + (k.type === 'species' ? speciesHTML(c, k) : k.type === 'count' ? countHTML(c, k) : k.type === 'points' ? pointsHTML(c, k) : sizeHTML(c, k));
     return `<section class="ev-comps" aria-label="Competições"><h5>Competições</h5>
       <div class="cmp-tabs" role="tablist">${comps.map(x => `<button type="button" role="tab" data-comp-tab="${esc(x.id)}" data-champ="${esc(c.id)}" aria-selected="${x.id === sel}">${COMP_TYPES[x.type] && COMP_TYPES[x.type].label !== x.name ? `<small>${COMP_TYPES[x.type].label}</small>` : ''}${esc(x.name)}</button>`).join('')}</div>
       ${k.desc ? `<p class="cmp-desc">${esc(k.desc)}</p>` : ''}<div class="cmp-body">${body}</div></section>`;
@@ -171,7 +228,7 @@ export function init(ctx) {
   const metaRuleNoteHTML = c => c.metaRule ? `<p class="ev-meta-rule">Valem as fotos tiradas entre <b>${fmtDT(c.start)}</b> e <b>${fmtDT(c.end - 60000)}</b> (horário registrado na própria foto) e publicadas até <b>${fmtDT(champDeadline(c) - 60000)}</b>. Fotos sem dados da câmera não contam no campeonato.</p>` : '';
 
   /* ----- Administração: construtor de competições (dentro do formulário do campeonato) ----- */
-  let draft = null; // { metaRule, locked, competitions, speciesIndex, championFrom }
+  let draft = null; // { metaRule, locked, competitions, speciesIndex }
   const clone = v => JSON.parse(JSON.stringify(v));
   const normTxt = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const findComp = id => draft.competitions.find(k => k.id === id);
@@ -219,19 +276,11 @@ export function init(ctx) {
           <div class="field"><label>Descrição <span class="muted">(opcional)</span></label><input type="text" maxlength="200" data-f="desc" data-comp="${esc(k.id)}" value="${esc(k.desc || '')}"></div></div>
         ${body}</article>`;
     };
-    const opts = [{ key: 'points', label: 'Ranking de pontos (padrão)' }, ...resultOptions(draft)];
-    if (!opts.some(o => o.key === draft.championFrom)) draft.championFrom = 'points';
     root.innerHTML = `<div class="cb"><h5>Configuração das competições</h5>
-      <p class="hint">O ranking de pontos continua valendo. Adicione competições para premiar também o maior e o menor peixe, a quantidade de capturas ou um desafio de espécies. A espécie vem da própria publicação; o participante não escolhe nada a mais.${L ? ' <b>O campeonato já começou: só nomes e descrições podem ser alterados.</b>' : ''}</p>
+      <p class="hint">Sem competições, o campeonato funciona como antes: o 1º em pontos é o campeão. Com competições, cada uma tem o próprio campeão. A espécie vem da própria publicação; o participante não escolhe nada a mais.${L ? ' <b>O campeonato já começou: só nomes e descrições podem ser alterados.</b>' : ''}</p>
       <div class="cb-list">${draft.competitions.map(compHTML).join('') || '<p class="muted">Nenhuma competição adicional.</p>'}</div>
       ${L ? '' : `<div class="cb-add"><span>Adicionar competição:</span>${Object.entries(COMP_TYPES).map(([type, x]) => `<button class="btn btn-ghost" type="button" data-act="add-comp" data-type="${type}">${x.label}</button>`).join('')}</div>`}
-      <div class="field cb-champion"><label for="chChampionFrom">Campeão principal do campeonato</label><select id="chChampionFrom" ${L ? 'disabled' : ''}>${opts.map(o => `<option value="${esc(o.key)}" ${o.key === draft.championFrom ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>
-        <span class="hint">Recebe a coroa, o slide de campeão e o registro em Campeões. As demais competições têm o próprio vencedor na página do campeonato.</span></div></div>`;
-  };
-  const refreshChampionSelect = () => {
-    const sel = $('chChampionFrom'); if (!sel || !draft) return;
-    const opts = [{ key: 'points', label: 'Ranking de pontos (padrão)' }, ...resultOptions(draft)];
-    sel.innerHTML = opts.map(o => `<option value="${esc(o.key)}" ${o.key === draft.championFrom ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+      <p class="hint cb-champions-note">Cada competição tem o seu campeão (nas categorias do desafio, um por categoria e, se houver, o líder do ranking geral). Todos recebem +1 insígnia, entram em Campeões e aparecem no slide de campeões. Para ter também campeão por pontuação, adicione a competição "Maior pontuação".</p></div></div>`;
   };
   const showPickList = input => {
     const list = input.nextElementSibling, q = normTxt(input.value), k = findComp(input.dataset.comp); if (!k) return;
@@ -248,7 +297,6 @@ export function init(ctx) {
     root.addEventListener('input', e => {
       const el = e.target; if (!draft) return;
       if (el.matches('[data-pick]')) { showPickList(el); return; }
-      if (el.id === 'chChampionFrom') return;
       const k = el.dataset.comp && findComp(el.dataset.comp), f = el.dataset.f; if (!k || !f || el.type === 'checkbox') return;
       const target = el.dataset.cat ? (k.categories || []).find(x => x.id === el.dataset.cat) : k; if (!target) return;
       target[f] = el.value;
@@ -256,8 +304,6 @@ export function init(ctx) {
     });
     root.addEventListener('change', e => {
       const el = e.target; if (!draft) return;
-      if (el.id === 'chChampionFrom') { draft.championFrom = el.value; return; }
-      if (el.type !== 'checkbox' && el.dataset.f === 'name') { refreshChampionSelect(); return; }
       if (el.type !== 'checkbox' || draft.locked) return;
       const k = findComp(el.dataset.comp); if (!k) return;
       const target = el.dataset.cat ? (k.categories || []).find(x => x.id === el.dataset.cat) : k;
@@ -308,13 +354,16 @@ export function init(ctx) {
     // a mesma espécie nunca fica em duas categorias: cada espécie tem um único destino no mapa
     const valid = new Set(draft.competitions.flatMap(k => (k.categories || []).map(cat => `${k.id}:${cat.id}`)));
     const speciesIndex = Object.fromEntries(Object.entries(draft.speciesIndex).filter(([, v]) => valid.has(v)));
-    return { ok: true, data: { competitions: clone(draft.competitions), speciesIndex, championFrom: draft.championFrom || 'points' } };
+    return { ok: true, data: { competitions: clone(draft.competitions), speciesIndex } };
   };
 
   /* ----- estilos do módulo (injetados uma vez, só quando o módulo carrega) ----- */
   if (!document.getElementById('champModCSS')) {
     const st = document.createElement('style'); st.id = 'champModCSS';
     st.textContent = `
+/* nada na página do campeonato pode alargar a tela (abas e tabela rolam por dentro) */
+.ev-hero,.ev-hero>*,.ev-comps,.ev-comps>*,.cmp-body,.cmp-body>*,.ev-detail-grid>*{min-width:0;max-width:100%}
+.cmp-tabs,.cmp-table-wrap{max-width:100%}
 .ev-meta-rule{margin:14px 0 0;padding:10px 12px;border-left:3px solid var(--accent);background:var(--ds-soft,var(--surface-2));font-size:.86rem;line-height:1.5}
 .ev-comps{margin-top:18px;padding-top:16px;border-top:1px solid var(--ds-line,var(--line))}
 .ev-comps>h5{margin:0 0 10px;font-size:1.05rem}
@@ -364,6 +413,29 @@ export function init(ctx) {
 .cmp-table th:nth-child(2),.cmp-table td:nth-child(2){text-align:left}
 .cmp-table th{font-size:.74rem;color:var(--muted);font-weight:700}
 .cmp-table tr.me td{background:var(--ds-soft,transparent)}
+.cmp-hl{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;margin:12px 0 14px;padding:12px 14px;border-radius:12px;overflow:hidden;
+  background:linear-gradient(120deg,color-mix(in srgb,#f2101e 10%,var(--surface)),color-mix(in srgb,#f7c81e 16%,var(--surface)) 45%,color-mix(in srgb,#00b2dc 14%,var(--surface)))}
+.cmp-hl::after{content:"";position:absolute;inset:auto -20% -60% auto;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,#f7c81e 30%,transparent),transparent 70%);pointer-events:none}
+.cmp-hl-card{--hl:.3;width:calc(320px * var(--hl));height:calc(447px * var(--hl));cursor:pointer;animation:cmp-float 4s ease-in-out infinite}
+.cmp-hl-card .tcard{position:relative;width:320px;max-width:none;margin:0;zoom:var(--hl);transform:rotate(-4deg)}
+.cmp-hl-info{position:relative;z-index:1;display:grid;gap:2px;min-width:0}
+.cmp-hl-tag{justify-self:start;padding:2px 9px;border-radius:999px;background:#f6c445;color:#1c1300;font-size:.72rem;font-weight:800;letter-spacing:.02em}
+.cmp-hl-name{font-size:1.05rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-hl-value{font-size:1.55rem;font-weight:900;line-height:1.1;letter-spacing:-.01em;background:linear-gradient(90deg,#e0532b,#b7791f 50%,#0a7ea4);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cmp-hl-info small{color:var(--muted);font-size:.76rem}
+.cmp-hl-photo{position:relative;z-index:1;width:92px;aspect-ratio:4/5;padding:0;border:3px solid #fff;border-radius:10px;overflow:hidden;background:var(--ds-soft,#eee);box-shadow:0 8px 20px rgba(8,30,45,.22);transform:rotate(4deg);cursor:pointer;transition:transform .2s}
+.cmp-hl-photo:hover{transform:rotate(0) scale(1.04)}
+.cmp-hl-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.cmp-hl-photo span{position:absolute;left:0;right:0;bottom:0;padding:10px 4px 3px;background:linear-gradient(transparent,rgba(0,0,0,.65));color:#fff;font-size:.62rem;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-hl.empty{grid-template-columns:auto 1fr;opacity:.85}
+.cmp-hl.empty>span:last-child{display:grid}.cmp-hl.empty small{color:var(--muted)}
+.cmp-hl-wait{font-size:1.6rem}
+.cmp-hl.is-new{animation:cmp-pop .7s cubic-bezier(.2,.8,.3,1.3)}
+.cmp-hl.is-new .cmp-hl-tag{background:linear-gradient(90deg,#f2101e,#f7c81e);color:#fff}
+@keyframes cmp-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes cmp-pop{0%{transform:scale(.92);opacity:.3}60%{transform:scale(1.02);opacity:1}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.cmp-hl-card,.cmp-hl.is-new{animation:none}}
+@media (max-width:720px){.cmp-hl{gap:10px;padding:10px}.cmp-hl-card{--hl:.24}.cmp-hl-photo{width:70px}.cmp-hl-value{font-size:1.25rem}.cmp-hl-name{font-size:.95rem}}
 .cb{display:grid;gap:12px;padding-top:12px;border-top:1px solid var(--ds-line,var(--line))}
 .cb h5{margin:0}
 .cb .hint{margin:0}
@@ -439,7 +511,7 @@ export function init(ctx) {
       <article class="ev-hero">${eventBannerHTML(c, 'ev-detail-banner')}<div class="ev-detail-heading"><span class="req-status ${st === 'running' ? 'approved' : 'pending'}">${status}</span><h4>${esc(c.name)}</h4><p class="ev-detail-meta">${champRange(c)}${c.desc ? ` · ${esc(c.desc)}` : ''}</p></div>
         <div class="ev-registration"><span><b>${joinLabel}${joined ? ' · você está participando' : ''}</b><small>${regRange(c)} · ${count} ${count === 1 ? 'inscrito' : 'inscritos'}</small></span>${canJoin ? `<button class="btn btn-primary" type="button" data-enroll="${esc(c.id)}">Solicitar inscrição</button>` : ''}</div>
         <div class="ev-detail-grid"><section class="ev-detail-box"><h5>Prêmios</h5>${prizesHTML}</section><section class="ev-detail-box"><h5>Regras</h5><p class="ev-detail-copy">${c.rules ? esc(c.rules).replace(/\n/g, '<br>') : 'Regras não informadas.'}</p></section>
-          <section class="ev-detail-box"><h5>Ranking</h5><p class="muted">Publicações dos inscritos aprovados no Social Fish entre ${champRange(c)}.</p>${rankHTML}</section><section class="ev-detail-box"><h5>Participantes inscritos (${count})</h5>${rosterHTML}</section></div>${metaRuleNoteHTML(c)}${competitionsHTML(c)}</article>`;
+          <section class="ev-detail-box"><h5>Ranking</h5>${activeComps(c).length ? '' : (hlEnded = st === 'ended' && !!c.settled, pointsLeaderHL(c))}<p class="muted">Publicações dos inscritos aprovados no Social Fish entre ${champRange(c)}.</p>${rankHTML}</section><section class="ev-detail-box"><h5>Participantes inscritos (${count})</h5>${rosterHTML}</section></div>${metaRuleNoteHTML(c)}${competitionsHTML(c)}</article>`;
   };
   const eventSeasonLinkHTML = () => {
     const season = currentRankSeason(), next = rankSchedulePeriods().filter(p => p.enabled && p.start > Date.now()).sort((a, b) => a.start - b.start)[0];
@@ -452,7 +524,7 @@ export function init(ctx) {
     const list = getChamps().sort((a, b) => b.start - a.start), me = currentUser();
     const cur = activeChamp(), upcoming = list.filter(c => champStatus(c) === 'scheduled').sort((a, b) => a.start - b.start);
     const selected = selectedEventId && list.find(c => c.id === selectedEventId && canAccessEvent(c));
-    if (selected) { $('eventsBody').innerHTML = eventSeasonLinkHTML() + eventDetailHTML(selected); return; }
+    if (selected) { $('eventsBody').innerHTML = eventSeasonLinkHTML() + eventDetailHTML(selected); fillHighlights($('eventsBody')); return; }
     selectedEventId = null;
     let html = '';
     if (cur) {
@@ -474,7 +546,7 @@ export function init(ctx) {
         ${open && !joined && !pending ? `<button class="btn btn-primary" type="button" data-enroll="${esc(c.id)}">${decision && decision.status === 'rejected' ? 'Solicitar novamente' : 'Solicitar inscrição'}</button>` : ''}</div></article>`;
     });
     const past = list.filter(c => champStatus(c) === 'ended');
-    if (past.length) html += `<h4 class="req-title">Campeonatos encerrados</h4><ul class="admin-list req-list">${past.map(c => `<li><span class="grow"><b>${esc(c.name)}</b><small>${champRange(c)}${c.champion ? ` · campeão: ${esc(displayName(c.champion.user))} (${fmtNum(c.champion.points)} pts)` : ' · sem publicações'}</small></span>${canAccessEvent(c) ? `<button class="btn btn-ghost" type="button" data-open-event="${esc(c.id)}">Ver evento</button>` : '<span class="muted">Acesso restrito a inscritos</span>'}${c.champion ? `<button class="btn btn-ghost" type="button" data-card-user="${esc(c.champion.user)}">Ver carta</button>` : ''}</li>`).join('')}</ul>`;
+    if (past.length) html += `<h4 class="req-title">Campeonatos encerrados</h4><ul class="admin-list req-list">${past.map(c => `<li><span class="grow"><b>${esc(c.name)}</b><small>${champRange(c)}${champSummary(c)}</small></span>${canAccessEvent(c) ? `<button class="btn btn-ghost" type="button" data-open-event="${esc(c.id)}">Ver evento</button>` : '<span class="muted">Acesso restrito a inscritos</span>'}${c.champion ? `<button class="btn btn-ghost" type="button" data-card-user="${esc(c.champion.user)}">Ver carta</button>` : ''}</li>`).join('')}</ul>`;
     $('eventsBody').innerHTML = eventSeasonLinkHTML() + (html || '<div class="empty"><h4>Nenhum evento no momento</h4><p>Quando a administração abrir um campeonato, ele aparece aqui com as datas e o ranking.</p></div>');
     $('eventsBody').querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.goto)));
   };
@@ -482,6 +554,7 @@ export function init(ctx) {
     const ct = e.target.closest('[data-comp-tab]'); if (ct) { compTab[ct.dataset.champ] = ct.dataset.compTab; renderEvents(); return; }
     const kt = e.target.closest('[data-cat-tab]'); if (kt) { catTab[kt.dataset.comp] = kt.dataset.catTab; renderEvents(); return; }
     const op = e.target.closest('[data-open-post]'); if (op) { e.preventDefault(); openPostView(op.dataset.openPost, null); return; }
+    if (e.target.closest('[data-hl-user]')) return; // a carta abre o portfólio (tratado pelo site)
     if (e.target.closest('[data-open-ranking]')) { selectedEventId = null; showTab('ranking'); resetTabHome('ranking'); return; }
     const champRank = e.target.closest('[data-champ-ranking]');
     if (champRank) { openChampRanking(champRank.dataset.champRanking); return; }
@@ -540,7 +613,7 @@ export function init(ctx) {
     $('chEndTime').value = c && meta ? fmtHour(c.end - 60000) : '23:59';
     if (c && meta) $('chEnd').value = toInput(c.end - 60000);
     $('chEndHint').textContent = meta ? 'Vale até o minuto informado. As fotos precisam ter sido tiradas dentro do período (horário da foto) e publicadas em até 24 horas após o término.' : 'Inclui o dia inteiro.';
-    draft = { metaRule: meta, locked, competitions: clone(c && Array.isArray(c.competitions) ? c.competitions : []), speciesIndex: clone(c && c.speciesIndex || {}), championFrom: c && c.championFrom || 'points' };
+    draft = { metaRule: meta, locked, competitions: clone(c && Array.isArray(c.competitions) ? c.competitions : []), speciesIndex: clone(c && c.speciesIndex || {}) };
     renderBuilder();
     $('chError').textContent = ''; $('champForm').hidden = false; $('champNew').hidden = true; softFocus($('chName'));
   };
@@ -619,7 +692,7 @@ export function init(ctx) {
         });
       }
     }
-    else list.push({ id: champId, name, desc, prizes, rules, start, end, registrationStart, registrationEnd, registrations: [], created: Date.now(), metaRule: true, ...(comp.data || { competitions: [], speciesIndex: {}, championFrom: 'points' }) });
+    else list.push({ id: champId, name, desc, prizes, rules, start, end, registrationStart, registrationEnd, registrations: [], created: Date.now(), metaRule: true, ...(comp.data || { competitions: [], speciesIndex: {} }) });
     saveChamps(list); closeChampForm();
     $('champSaved').textContent = old ? `"${name}" atualizado.` : `"${name}" criado.`;
     renderAll(); renderChampion();
@@ -633,7 +706,7 @@ export function init(ctx) {
          <div><small>Líder agora</small><b>${leader ? esc(displayName(leader.user)) : '—'}</b><span>${leader ? fmtNum(leader.points) + ' pts · ' + leader.count + (leader.count === 1 ? ' captura' : ' capturas') : 'Sem capturas validadas dos inscritos'}</span></div>`
       : `<div class="none"><small>Nenhum campeonato em andamento</small><b>Sem classificação de campeonato</b><span>O ranking geral permanece disponível. A classificação do campeonato aparece na página do evento.</span></div>`;
     $('champList').innerHTML = list.length ? list.map(c => { const st = champStatus(c);
-      return `<li><span class="grow"><b>${esc(c.name)}</b><small>${champRange(c)} · inscrições: ${regRange(c)} · ${Array.isArray(c.registrations) ? c.registrations.length : 0} inscritos · banner ${champBanners[c.id] ? 'adicionado' : 'pendente'}${st === 'ended' ? (c.champion ? ` · campeão: ${esc(displayName(c.champion.user))} (${fmtNum(c.champion.points)} pts)` : ' · sem publicações') : ''}</small></span>
+      return `<li><span class="grow"><b>${esc(c.name)}</b><small>${champRange(c)} · inscrições: ${regRange(c)} · ${Array.isArray(c.registrations) ? c.registrations.length : 0} inscritos · banner ${champBanners[c.id] ? 'adicionado' : 'pendente'}${st === 'ended' ? champSummary(c) : ''}</small></span>
         <span class="req-status ${st === 'running' ? 'approved' : st === 'scheduled' ? 'pending' : ''}">${STAT[st]}</span>
         ${activeComps(c).length ? `<button class="btn btn-ghost" type="button" data-ch-act="view" data-ch="${esc(c.id)}">Ver competições</button>` : ''}
         ${st !== 'ended' ? `<button class="btn btn-ghost" type="button" data-ch-act="edit" data-ch="${esc(c.id)}">Editar</button>` : ''}

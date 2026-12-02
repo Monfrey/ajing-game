@@ -1922,6 +1922,18 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
 /* tamanho informado na captura (campeonatos) */
 .post-size{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:var(--ds-soft,var(--surface-2));font-size:.76rem;font-weight:700;white-space:nowrap;margin-left:6px}
 .ch-dt{display:flex;gap:6px}.ch-dt input[type=date]{flex:1 1 60%;min-width:0}.ch-dt input[type=time]{flex:1 1 40%;min-width:0}
+
+/* Slide com vários campeões (um por competição do campeonato) */
+.slide.champ-multi-slide{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+.slide.champ-multi-slide .champ-multi{display:flex;gap:14px;width:100%;height:auto;max-width:100%;overflow-x:auto;overflow-y:visible;padding:8px 4px 14px;scroll-snap-type:x mandatory;justify-self:stretch;align-self:center;scrollbar-width:thin}
+.slide.champ-multi-slide .champ-mslot{--cs:.5;flex:none;margin:0;scroll-snap-align:start;display:grid;justify-items:center;gap:6px}
+.slide.champ-multi-slide .champ-mslot .champ-slide-card{width:calc(320px * var(--cs) + 12px);height:calc(447px * var(--cs) + 16px);padding:0}
+.slide.champ-multi-slide .champ-mslot .champ-slide-card .tcard{position:relative;width:320px;max-width:none;margin:0;zoom:var(--cs);transform:none}
+.slide.champ-multi-slide .champ-mslot figcaption{display:grid;max-width:calc(320px * var(--cs) + 12px);font-size:.78rem;font-weight:700;text-align:center;line-height:1.25}.slide.champ-multi-slide .champ-mslot figcaption small{font-weight:600;color:var(--muted)}
+.champ-titles{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.champ-titles li{display:grid;font-size:.92rem}
+.champ-titles small{color:var(--muted);font-size:.78rem}
+@media (max-width:920px){.slide.champ-multi-slide{grid-template-columns:minmax(0,1fr)}.slide.champ-multi-slide .champ-mslot{--cs:.44}.slide.champ-multi-slide .champ-titles{display:none}}
 </style>
 <script>
 (() => {
@@ -4897,6 +4909,9 @@ startupDone = true;
   // Com lista de inscrições, só contam as publicações dos inscritos aprovados (campeonatos antigos, sem lista, contam todos).
   // Campo "tamanho (cm)": aparece para inscritos em campeonato com competição de maior ou menor peixe,
   // do fim das inscrições até o prazo de envio das fotos.
+  const champHasComps = c => !!c && !!c.metaRule && Array.isArray(c.competitions) && c.competitions.some(k => k && k.active !== false);
+  // títulos do campeonato: um por competição; campeonatos sem competições têm um título (pontos)
+  const champTitles = c => Array.isArray(c.champions) ? c.champions : (c.champion && c.champion.user ? [{ key: '', title: '', user: c.champion.user, points: c.champion.points || 0, count: c.champion.count || 0 }] : []);
   const champHasSizeComp = c => Array.isArray(c.competitions) && c.competitions.some(k => k && k.active !== false && (k.type === 'biggest' || k.type === 'smallest'));
   const sizeChampsNow = (user = currentUser()) => !user ? [] : getChamps().filter(c => c.metaRule && champHasSizeComp(c) && Array.isArray(c.registrations) && c.registrations.includes(user)
     && Date.now() >= (Number.isFinite(c.registrationEnd) ? c.registrationEnd : c.start) && Date.now() < champDeadline(c));
@@ -4910,17 +4925,23 @@ startupDone = true;
       if (champStatus(c) !== 'ended') return;
       const entries = champPosts(c);
       if (Date.now() < champDeadline(c) || entries.some(p => p.status === 'pending')) {
-        if (c.settled || c.champion) { c.settled = false; c.champion = null; changed = true; }
+        if (c.settled || c.champion || c.champions) { c.settled = false; c.champion = null; delete c.champions; changed = true; }
         return;
       }
       const byPoints = rankRows('points', entries);
-      let w = byPoints[0];
-      // campeão principal escolhido entre as competições: usa o resultado registrado pelo módulo de campeonatos
-      if (c.metaRule && c.championFrom && c.championFrom !== 'points') {
-        const res = c.results && c.results[c.championFrom];
-        if (!res) { needResults = true; return; }
-        w = res.user ? (byPoints.find(r => r.user === res.user) || { user: res.user, points: 0, count: 0 }) : null;
+      // Com competições: cada competição tem o seu campeão (resultado registrado pelo módulo de campeonatos);
+      // o ranking de pontos só gera campeão se a competição "Maior pontuação" fizer parte do campeonato.
+      if (champHasComps(c)) {
+        if (!c.results) { needResults = true; return; }
+        const champions = Object.entries(c.results).filter(([, r]) => r && r.user).map(([key, r]) => {
+          const pr = byPoints.find(x => x.user === r.user) || { points: 0, count: 0 };
+          return { key, title: r.label || '', user: r.user, value: r.value ?? null, unit: r.unit || '', points: pr.points, count: pr.count };
+        });
+        const first = champions[0] ? { user: champions[0].user, points: champions[0].points, count: champions[0].count } : null;
+        if (!c.settled || JSON.stringify(c.champions || null) !== JSON.stringify(champions)) { c.champions = champions; c.champion = first; c.settled = true; changed = true; }
+        return;
       }
+      const w = byPoints[0];
       const winner = w ? { user: w.user, points: w.points, count: w.count } : null;
       const same = c.settled && (winner ? c.champion && c.champion.user === winner.user && c.champion.points === winner.points && c.champion.count === winner.count : !c.champion);
       if (!same) { c.champion = winner; c.settled = true; changed = true; }
@@ -5173,10 +5194,10 @@ startupDone = true;
       items.push({ user: record.user, name: account ? displayName(record.user) : record.user, period, saved: true, recordKey: record.key, savedAt: record.savedAt || record.updatedAt || 0, points: row ? row.points : 0, goldHooks: Math.max(0, Number(account && account.goldHooks) || 0) });
     });
     // campeões de campeonato (inclusive os encerrados antes do prazo pelo botão "Encerrar agora")
-    getChamps().filter(c => champStatus(c) === 'ended' && c.champion && c.champion.user).forEach(c => {
-      const account = accounts.find(u => u.username === c.champion.user);
-      items.push({ user: c.champion.user, name: account ? displayName(c.champion.user) : c.champion.user, period: { label: `Campeonato · ${c.name}` }, champ: true, saved: false, recordKey: `champ:${c.id}`, savedAt: c.end, points: c.champion.points || 0, goldHooks: Math.max(0, Number(account && account.goldHooks) || 0) });
-    });
+    getChamps().filter(c => champStatus(c) === 'ended' && champTitles(c).length).forEach(c => champTitles(c).forEach(tt => {
+      const account = accounts.find(u => u.username === tt.user);
+      items.push({ user: tt.user, name: account ? displayName(tt.user) : tt.user, period: { label: `Campeonato · ${c.name}${tt.title ? ` · ${tt.title}` : ''}` }, champ: true, saved: false, recordKey: `champ:${c.id}:${tt.key || ''}`, savedAt: c.end, points: tt.points || 0, goldHooks: Math.max(0, Number(account && account.goldHooks) || 0) });
+    }));
     items.sort((a, b) => b.savedAt - a.savedAt);
     $('rankChampionHistory').innerHTML = items.length ? items.map(item => `<li>${miniCard(item.user, 'sm')}<span class="grow" data-card-user="${esc(item.user)}" role="button" tabindex="0" aria-label="Ver carta de ${esc(item.name)}"><b>${esc(item.name)}</b><small>${esc(String(item.period.label || '').replace(/^Campeão (do|da) /i, ''))}</small></span><button class="btn btn-ghost rank-history-view" type="button" data-card-user="${esc(item.user)}">Ver carta</button>${isAdmin() && !item.champ ? `<button class="btn btn-danger rank-history-del" type="button" data-delete-rank-champion="${esc(item.recordKey)}" aria-label="Excluir campeão ${esc(item.name)}" title="Excluir campeão"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/></svg><span>Excluir campeão</span></button>` : ''}</li>`).join('') : '<li class="empty-row">Ainda não há campeões registrados.</li>';
   };
@@ -6475,6 +6496,19 @@ startupDone = true;
       range: isRankWinner ? `${fmtDay(period.start)} a ${fmtDay(period.end - 1)}` : event ? champRange(event) : '',
       location: profile.location || '', points: row ? row.points : 0, count: row ? row.count : 0, countPos: countRow ? countRow.pos : null };
   };
+  // slide do campeão: campeonato com vários títulos (um por competição)
+  const multiChampionsEvent = slide => { const ev = latestChampion(); return ev && slide.championsOf === ev.id && Array.isArray(ev.champions) && ev.champions.length > 1 ? ev : null; };
+  const titleValue = tt => tt.value == null ? '' : tt.unit === 'cm' ? `${String(tt.value).replace('.', ',')} cm` : tt.unit === 'pts' ? `${fmtNum(tt.value)} pts` : tt.unit ? `${tt.value} ${tt.unit}` : String(tt.value);
+  const champCardClone = (user, ribbonText) => {
+    const clone = freshCard();
+    clone.removeAttribute('id'); clone.removeAttribute('style'); clone.classList.remove('cropping');
+    clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    clone.querySelectorAll('.cropping').forEach(el => { el.classList.remove('cropping'); el.removeAttribute('tabindex'); });
+    fillCard(clone, user, readProfileOf(user), false);
+    clone.querySelector('.tc-holo').classList.add('champ-holo');
+    if (ribbonText) { const ribbon = document.createElement('span'); ribbon.className = 'champ-ribbon'; ribbon.textContent = 'Campeão · ' + ribbonText; clone.appendChild(ribbon); }
+    return clone;
+  };
   const pauseIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg>';
   const playIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
   const visibleSlides = () => heroSlides.filter(s => s.visible !== false && (s.type !== 'ranking-champion' || rankAwardConfig.enabled));
@@ -6493,6 +6527,21 @@ startupDone = true;
     const list = base.length ? base : heroSlides.filter(s => s.type !== 'ranking-champion').slice(0, 1);
     if (car.idx >= list.length) car.idx = 0;
     $('heroSlides').innerHTML = list.map((s, i) => {
+      const multiEvent = s.type === 'champion' && multiChampionsEvent(s);
+      if (multiEvent) {
+        // campeonato com competições: todos os campeões no mesmo slide, cada carta com o seu título
+        const titles = multiEvent.champions, H = i === 0 ? 'h1' : 'h2';
+        const tag = !s.title || s.title === 'Campeão da edição' ? 'Campeões da edição' : s.title;
+        return `<div class="slide champ-slide champ-multi-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} de ${list.length}">
+          <div class="champ-info"><span class="champ-tag">${trophyIcon} ${esc(tag)}</span>
+            <${H} class="slide-title">${esc(multiEvent.name)}<span>${titles.length} campeões</span></${H}>
+            <i class="brush" aria-hidden="true"></i><p class="champ-ed">${s.sub ? `${esc(s.sub)} · ` : ''}${esc(champRange(multiEvent))}</p>
+            <ul class="champ-titles">${titles.map(tt => `<li><b>${esc(displayName(tt.user))}</b><small>${esc(tt.title)}${titleValue(tt) ? ` · ${esc(titleValue(tt))}` : ''}</small></li>`).join('')}</ul>
+            ${s.text && !/soma mais pontos/i.test(s.text) ? `<p class="champ-text">${esc(s.text)}</p>` : ''}
+            <div class="hero-cta">${buttonHTML(s.b1, 'btn-primary')}${buttonHTML(s.b2, 'btn-ghost')}</div>
+          </div><div class="slide-media champ-multi">${titles.map((tt, j) => `<figure class="champ-mslot"><div class="champ-slide-card" data-champ-multi="${esc(s.id)}" data-i="${j}"></div><figcaption>${esc(tt.title)}${titleValue(tt) ? `<small>${esc(titleValue(tt))}</small>` : ''}</figcaption></figure>`).join('')}</div>
+        </div>`;
+      }
       if (s.type === 'champion' || s.type === 'ranking-champion') {
         const champion = selectedCarouselChampion(s);
         const H = i === 0 ? 'h1' : 'h2';
@@ -6537,6 +6586,10 @@ startupDone = true;
       const img = slide.querySelector('.slide-bg-image');
       if (img.complete && img.naturalWidth) setSlideContrast(slide, img);
       else img.addEventListener('load', () => setSlideContrast(slide, img), { once: true });
+    });
+    [...$('heroSlides').querySelectorAll('[data-champ-multi]')].forEach(slot => {
+      const slide = list.find(s => s.id === slot.dataset.champMulti), ev = slide && multiChampionsEvent(slide), tt = ev && ev.champions[Number(slot.dataset.i)];
+      if (tt && getUsers().some(u => u.username === tt.user)) slot.appendChild(champCardClone(tt.user, null));
     });
     [...$('heroSlides').querySelectorAll('[data-champ-card]')].forEach(slot => {
       const slide = list.find(s => s.id === slot.dataset.champCard), champion = slide && selectedCarouselChampion(slide);
@@ -7819,14 +7872,25 @@ startupDone = true;
       }
       // --- campeonatos encerrados nos últimos 120 dias ---
       const recent = Date.now() - 120 * 864e5, latest = latestChampion();
-      for (const c of getChamps().filter(c => champStatus(c) === 'ended' && c.settled && c.end >= recent && !awards.champs[c.id]).sort((a, b) => a.end - b.end)) {
-        const winner = c.champion && activeUser(c.champion.user) ? c.champion.user : null;
-        awardsChanged = true;
-        // só o aparelho que conseguir a reserva soma a insígnia (evita prêmio em dobro com o site aberto em dois lugares)
-        if (!(await fb.claimAward('champs', c.id, { user: winner, name: c.name, at: Date.now(), source: 'auto' })) || !winner) continue;
-        addHook(winner);
-        if (latest && latest.id === c.id) heroSlides.forEach(s => { if (s.type === 'champion' && s.championUser !== winner) { s.championUser = winner; slidesChanged = true; } });
-        notes.push(`${displayName(winner)} venceu o campeonato "${c.name}" e recebeu +1 insígnia.`);
+      for (const c of getChamps().filter(c => champStatus(c) === 'ended' && c.settled && c.end >= recent).sort((a, b) => a.end - b.end)) {
+        // campeonato com competições: um registro (e +1 insígnia) por título; sem competições: um registro por campeonato, como antes
+        const multi = Array.isArray(c.champions);
+        const titles = multi ? c.champions.map(t => ({ ...t, claim: `${c.id}~${t.key}` })) : [{ user: c.champion && c.champion.user, title: '', claim: c.id }];
+        if (multi && !titles.length) titles.push({ user: null, title: '', claim: c.id });
+        let isLatest = latest && latest.id === c.id;
+        for (const t of titles) {
+          if (awards.champs[t.claim]) continue;
+          const winner = t.user && activeUser(t.user) ? t.user : null;
+          awardsChanged = true;
+          // só o aparelho que conseguir a reserva soma a insígnia (evita prêmio em dobro com o site aberto em dois lugares)
+          if (!(await fb.claimAward('champs', t.claim, { user: winner, name: c.name, title: t.title || '', at: Date.now(), source: 'auto' })) || !winner) continue;
+          addHook(winner);
+          notes.push(`${displayName(winner)} venceu ${t.title ? `"${t.title}" no campeonato` : 'o campeonato'} "${c.name}" e recebeu +1 insígnia.`);
+        }
+        if (isLatest) {
+          const firstUser = (titles.find(t => t.user && activeUser(t.user)) || {}).user || null;
+          heroSlides.forEach(s => { if (s.type === 'champion' && firstUser && (s.championUser !== firstUser || (s.championsOf || null) !== (multi ? c.id : null))) { s.championUser = firstUser; if (multi) s.championsOf = c.id; else delete s.championsOf; slidesChanged = true; } });
+        }
       }
       if (!awardsChanged) return;
       if (usersChanged) writeJSON('ajing-users', users);
@@ -7844,7 +7908,7 @@ startupDone = true;
   const openChampRanking = id => { rankChampId = id; showTab('ranking'); rankScope = 'champ'; setRankView('current'); renderRanking(); };
   const champCtx = () => ({ $, activeChamp, askConfirm, champRange, champRankRows, champStatus, currentRankSeason, currentUser, daysUntil, displayName, esc, fmtDay, fmtNum, getChamps, isAdmin, rankRows, rankSchedulePeriods, renderAll, renderChampion, renderRanking, resetTabHome, resizeImage, saveChamps, seasonRange, setChampBanner, setRankView, showNotice, showTab, showToast, softFocus, uid, openChampRanking,
     fmtHour, champDeadline, champPosts, champPostInPeriod, getSpecies, isPostScored, postImgAttrs, openPostView, settleChamps, champHasSizeComp, CHAMP_POST_GRACE,
-    posts: () => posts, champBanners: () => champBanners });
+    champCardClone, posts: () => posts, champBanners: () => champBanners });
   const loadChampMod = () => champModLoading || (champModLoading = import(`./campeonatos.js?v=${CHAMP_MOD_V}`)
     .then(m => { champMod = m.init(champCtx()); champMod.renderEvents(); champMod.renderAward(); return champMod; })
     .catch(err => { champModLoading = null; console.warn('Campeonatos:', err); throw err; }));
