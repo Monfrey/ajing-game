@@ -230,6 +230,24 @@ export function init(ctx) {
     return '';
   };
   const catLeaderHL = (c, k, key, r) => { const top = r.rows[0]; return leaderHL(key, top && top.score && { user: top.user, value: `${top.score} de ${top.total} ${top.total === 1 ? 'espécie' : 'espécies'}`, sub: top.complete ? 'Categoria completa' : 'Última espécie em destaque', post: top.done.slice().sort((a, b) => shotTime(b) - shotTime(a))[0] || null }); };
+  /* Regras recolhidas: no computador, na altura do quadro de prêmios; no celular, poucas linhas. Abrem ao tocar. */
+  const rulesOpen = new Set();
+  const fitRules = () => {
+    const box = document.querySelector('#eventsBody .ev-rules'); if (!box) return;
+    const btn = box.nextElementSibling, grid = box.closest('.ev-detail-grid');
+    const prizes = grid && grid.querySelector('.ev-detail-box:not(.ev-rules-box)');
+    const twoCols = prizes && prizes.getBoundingClientRect().top === box.closest('.ev-detail-box').getBoundingClientRect().top;
+    const prizeH = prizes ? [...prizes.children].filter(x => x.tagName !== 'H5').reduce((h, x) => h + x.getBoundingClientRect().height, 0) : 0;
+    const limit = twoCols ? Math.max(140, Math.round(prizeH)) : 120;
+    box.style.setProperty('--rules-max', `${limit}px`);
+    // o esmaecido do fim usa a mesma cor de fundo do quadro (tema claro ou escuro)
+    let el = box, bg = ''; while (el && (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent')) { bg = getComputedStyle(el).backgroundColor; el = el.parentElement; }
+    box.style.setProperty('--rules-fade', bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#fff');
+    const long = box.querySelector('.ev-detail-copy').scrollHeight > limit + 24;
+    box.classList.toggle('clamp', long); btn.hidden = !long;
+  };
+  let rulesResize = 0;
+  window.addEventListener('resize', () => { clearTimeout(rulesResize); rulesResize = setTimeout(fitRules, 150); });
   const wideComps = window.matchMedia('(min-width:900px)');
   try { wideComps.addEventListener('change', () => renderEvents()); } catch (_) {}
   const competitionsHTML = c => {
@@ -438,6 +456,11 @@ export function init(ctx) {
 .cmp-tabs button small{font-weight:600;font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
 .cmp-tabs button[aria-selected="true"]{border-color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
 .cmp-desc,.cmp-cat-desc{margin:10px 0 0;font-size:.9rem}
+.ev-rules.clamp:not(.open){position:relative;max-height:var(--rules-max,140px);overflow:hidden}
+.ev-rules.clamp:not(.open)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;background:linear-gradient(to bottom,transparent,var(--rules-fade,#fff));pointer-events:none}
+.ev-rules-toggle{margin-top:8px;padding:6px 0;border:0;background:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer}
+.ev-rules-toggle:hover{text-decoration:underline}
+.ev-rules-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .cmp-prizes{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;padding:8px 10px;border-radius:var(--ds-radius,6px);background:color-mix(in srgb,#f7c81e 14%,transparent);border:1px solid color-mix(in srgb,#f7c81e 45%,transparent);font-size:.86rem}
 .cmp-prizes ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;min-width:0}
 .cmp-prizes li{overflow-wrap:anywhere}.cmp-prizes b{color:#9a6a00}
@@ -614,7 +637,7 @@ export function init(ctx) {
     return `<button class="btn btn-ghost ev-detail-back" type="button" data-events-back>← Voltar para eventos</button>
       <article class="ev-hero">${eventBannerHTML(c, 'ev-detail-banner')}<div class="ev-detail-heading"><span class="req-status ${st === 'running' ? 'approved' : 'pending'}">${status}</span><h4>${esc(c.name)}</h4><p class="ev-detail-meta">${champRange(c)}${c.desc ? ` · ${esc(c.desc)}` : ''}</p></div>
         <div class="ev-registration"><span><b>${joinLabel}${joined ? ' · você está participando' : ''}</b><small>${regRange(c)} · ${count} ${count === 1 ? 'inscrito' : 'inscritos'}</small></span>${canJoin ? `<button class="btn btn-primary" type="button" data-enroll="${esc(c.id)}">Solicitar inscrição</button>` : ''}</div>
-        <div class="ev-detail-grid"><section class="ev-detail-box"><h5>Prêmios</h5>${prizesHTML}</section><section class="ev-detail-box"><h5>Regras</h5><p class="ev-detail-copy">${c.rules ? esc(c.rules).replace(/\n/g, '<br>') : 'Regras não informadas.'}</p></section>
+        <div class="ev-detail-grid"><section class="ev-detail-box"><h5>Prêmios</h5>${prizesHTML}</section><section class="ev-detail-box ev-rules-box"><h5>Regras</h5>${c.rules ? `<div class="ev-rules${rulesOpen.has(c.id) ? ' open' : ''}" id="evRules-${esc(c.id)}"><p class="ev-detail-copy">${esc(c.rules).replace(/\n/g, '<br>')}</p></div><button class="ev-rules-toggle" type="button" data-rules-toggle="${esc(c.id)}" aria-controls="evRules-${esc(c.id)}" aria-expanded="${rulesOpen.has(c.id)}" hidden>${rulesOpen.has(c.id) ? 'Recolher regras' : 'Ler regras completas'}</button>` : '<p class="ev-detail-copy">Regras não informadas.</p>'}</section>
           ${activeComps(c).length ? '' : `<section class="ev-detail-box"><h5>Ranking</h5>${(hlEnded = st === 'ended' && !!c.settled, pointsLeaderHL(c))}<p class="muted">Publicações dos inscritos aprovados no Social Fish entre ${champRange(c)}.</p>${rankHTML}</section>`}${activeComps(c).length ? '' : rosterBox}</div>${metaRuleNoteHTML(c)}${competitionsHTML(c)}${activeComps(c).length ? `<div class="ev-detail-grid ev-roster-after">${rosterBox}</div>` : ''}</article>`;
   };
   const eventSeasonLinkHTML = () => {
@@ -628,7 +651,7 @@ export function init(ctx) {
     const list = getChamps().sort((a, b) => b.start - a.start), me = currentUser();
     const cur = activeChamp(), upcoming = list.filter(c => champStatus(c) === 'scheduled').sort((a, b) => a.start - b.start);
     const selected = selectedEventId && list.find(c => c.id === selectedEventId && canAccessEvent(c));
-    if (selected) { $('eventsBody').innerHTML = eventSeasonLinkHTML() + eventDetailHTML(selected); fillHighlights($('eventsBody')); return; }
+    if (selected) { $('eventsBody').innerHTML = eventSeasonLinkHTML() + eventDetailHTML(selected); fillHighlights($('eventsBody')); fitRules(); return; }
     selectedEventId = null;
     let html = '';
     if (cur) {
@@ -655,6 +678,14 @@ export function init(ctx) {
     $('eventsBody').querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.goto)));
   };
   $('eventsBody').addEventListener('click', e => {
+    const rt = e.target.closest('[data-rules-toggle]');
+    if (rt) {
+      const id = rt.dataset.rulesToggle, open = !rulesOpen.has(id), box = $(`evRules-${id}`);
+      if (open) rulesOpen.add(id); else rulesOpen.delete(id);
+      box.classList.toggle('open', open); rt.setAttribute('aria-expanded', String(open)); rt.textContent = open ? 'Recolher regras' : 'Ler regras completas';
+      if (!open) { const top = box.closest('.ev-detail-box').getBoundingClientRect().top; if (top < 70) box.closest('.ev-detail-box').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      return;
+    }
     const ct = e.target.closest('[data-comp-tab]'); if (ct) { compTab[ct.dataset.champ] = ct.dataset.compTab; renderEvents(); return; }
     const kt = e.target.closest('[data-cat-tab]'); if (kt) { catTab[kt.dataset.comp] = kt.dataset.catTab; renderEvents(); return; }
     const op = e.target.closest('[data-open-post]'); if (op) { e.preventDefault(); openPostView(op.dataset.openPost, null); return; }
