@@ -1931,6 +1931,26 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
 .slide.champ-multi-slide .champ-mslot .champ-slide-card .tcard{position:relative;width:320px;max-width:none;margin:0;zoom:var(--cs);transform:none}
 .slide.champ-multi-slide .champ-mslot figcaption{display:grid;max-width:calc(320px * var(--cs) + 12px);font-size:.78rem;font-weight:700;text-align:center;line-height:1.25}.slide.champ-multi-slide .champ-mslot figcaption small{font-weight:600;color:var(--muted)}
 .champ-titles{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+/* slide "Campeões do campeonato": carta + foto do peixe que deu o título */
+.slide.champs-slide .champs-row{justify-content:center;gap:22px}
+.slide.champs-slide .champ-mslot{--cs:.5}
+.champs-duo{position:relative;padding:0 34px 18px 0}
+.champs-fish{position:absolute;right:0;bottom:0;z-index:2;width:calc(320px * var(--cs) * .62);aspect-ratio:4/5;border:3px solid #fff;border-radius:10px;overflow:hidden;background:var(--surface-2,#eee);box-shadow:0 10px 24px rgba(8,30,45,.28);transform:rotate(5deg)}
+.champs-fish img{width:100%;height:100%;object-fit:cover;display:block}
+.champs-fish small{position:absolute;left:0;right:0;bottom:0;padding:12px 4px 3px;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-size:.62rem;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slide.champs-slide .champ-mslot figcaption{max-width:calc(320px * var(--cs) + 46px)}
+@media (max-width:920px){.slide.champs-slide .champ-mslot{--cs:.36}.slide.champs-slide .champs-row{justify-content:flex-start}}
+@media (max-width:720px){.slide.champs-slide .champ-mslot{--cs:.4}.champs-duo{padding:0 26px 14px 0}}
+.sc-titles{display:grid;gap:12px;margin-top:10px}
+.sc-title{padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.sc-head{display:grid}.sc-head small{color:var(--muted)}
+.sc-photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;max-height:260px;overflow:auto}
+.sc-photo{position:relative;width:76px;aspect-ratio:4/5;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:var(--surface-2,#eee);cursor:pointer}
+.sc-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.sc-photo span{position:absolute;left:0;right:0;bottom:0;padding:8px 3px 2px;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-size:.58rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-photo[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+.sc-photo[aria-pressed="true"]::after{content:"✓";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:.7rem;font-weight:800;display:grid;place-items:center}
+.sc-photo:disabled{cursor:default}
 .champ-titles li{display:grid;font-size:.92rem}
 .champ-titles small{color:var(--muted);font-size:.78rem}
 @media (max-width:920px){.slide.champ-multi-slide{grid-template-columns:minmax(0,1fr)}.slide.champ-multi-slide .champ-mslot{--cs:.44}.slide.champ-multi-slide .champ-titles{display:none}}
@@ -2287,7 +2307,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
             <button type="button" data-admin-sec="users"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Usuários<span class="count" id="cntUsers"></span></button>
           </nav>
           <div class="admin-box car-admin" data-admin-panel="carousel">
-            <div class="box-head"><p class="box-desc">Slides exibidos no topo da página inicial, na ordem desta lista.</p><div class="form-actions"><button class="btn btn-ghost" id="champRestore" type="button" hidden>Restaurar slide do campeonato</button><button class="btn btn-ghost" id="rankAwardRestore" type="button" hidden>Restaurar slide da premiação</button><button class="btn btn-primary" id="slideNew" type="button">Novo slide</button></div></div>
+            <div class="box-head"><p class="box-desc">Slides exibidos no topo da página inicial, na ordem desta lista.</p><div class="form-actions"><button class="btn btn-ghost" id="champsSlideNew" type="button">Novo slide de campeões</button><button class="btn btn-ghost" id="champRestore" type="button" hidden>Restaurar slide do campeonato</button><button class="btn btn-ghost" id="rankAwardRestore" type="button" hidden>Restaurar slide da premiação</button><button class="btn btn-primary" id="slideNew" type="button">Novo slide</button></div></div>
             <ul class="admin-list slide-list" id="slideAdminList"></ul>
             <form class="slide-form" id="slideForm" hidden novalidate>
               <div class="sf-grid">
@@ -2295,6 +2315,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
                 <div class="field"><label for="sSub">Subtítulo <span class="muted">(opcional)</span></label><input id="sSub" maxlength="60"></div>
                 <div class="field full"><label for="sText">Texto</label><textarea id="sText" rows="2" maxlength="220"></textarea></div>
                 <div class="field full" id="slideChampionPicker" hidden><label for="sChampionUser">Membro campeão (opcional)</label><select id="sChampionUser"><option value="">Sem campeão</option></select><span class="hint" id="sChampionHint"></span></div>
+                <div class="field full" id="slideChampsPicker" hidden><label for="sChampsEvent">Campeonato</label><select id="sChampsEvent"></select><span class="hint">Os campeões e os títulos vêm do campeonato escolhido. Até 3 campeões por slide; acima disso, o carrossel ganha mais um slide.</span><div class="sc-titles" id="sChampsTitles"></div></div>
                 <div class="field"><label for="b1Label">Botão principal</label><input id="b1Label" maxlength="30" placeholder="Texto do botão"></div>
                 <div class="field"><label for="b1Target">Destino</label><select id="b1Target" class="target-select"></select></div>
                 <div class="field"><label for="b2Label">Botão secundário <span class="muted">(opcional)</span></label><input id="b2Label" maxlength="30" placeholder="Texto do botão"></div>
@@ -4951,6 +4972,8 @@ startupDone = true;
     if (needResults && isAdmin()) setTimeout(() => loadChampMod().then(m => m.settleResults()).catch(() => {}), 0);
   };
   const latestChampion = () => getChamps().filter(c => c.settled && c.champion).sort((a, b) => b.end - a.end)[0] || null;
+  // último campeonato com um campeão só (formato antigo): é o que o slide "Campeão da edição" mostra
+  const latestSingleChampion = () => getChamps().filter(c => c.settled && c.champion && !Array.isArray(c.champions)).sort((a, b) => b.end - a.end)[0] || null;
   /* ===== Temporadas do ranking: ciclos quente/frio (hemisfério sul) ===== */
   // Equinócios e solstícios pelo algoritmo de Jean Meeus (precisão de cerca de 1 minuto)
   const SEASON_COEF = [
@@ -6431,6 +6454,8 @@ startupDone = true;
   const defaultChampionSlide = () => ({ id: uid(), type: 'champion', visible: true, title: 'Campeão da edição', sub: '', image: '',
     text: 'O título vai para quem soma mais pontos no ranking do Social Fish durante a edição.',
     b1: { label: '', target: '#conceito', url: '' }, b2: { label: '', target: '#conceito', url: '' } });
+  const defaultChampsSlide = () => ({ id: uid(), type: 'champions', visible: true, title: 'Campeões da edição', sub: '', image: '', text: '', champId: '', photos: {},
+    b1: { label: '', target: '#conceito', url: '' }, b2: { label: '', target: '#conceito', url: '' } });
   const defaultRankAwardSlide = () => ({ id: uid(), type: 'ranking-champion', visible: true, title: 'Campeão do ranking', sub: '', image: '',
     text: 'Publique suas capturas no Social Fish e some pontos para conquistar a premiação.',
     b1: { label: '', target: '#conceito', url: '' }, b2: { label: '', target: '#conceito', url: '' } });
@@ -6486,7 +6511,7 @@ startupDone = true;
     const username = slide.championUser, account = getUsers().find(u => u.username === username);
     if (!username || !account) return null;
     const isRankWinner = slide.type === 'ranking-champion', period = isRankWinner ? completedRankAwardPeriod() : null;
-    const event = isRankWinner ? null : latestChampion();
+    const event = isRankWinner ? null : latestSingleChampion();
     const source = isRankWinner
       ? posts.filter(p => p.created >= period.start && p.created < period.end && isPostScored(p))
       : event ? champPosts(event).filter(isPostScored) : posts.filter(p => p.user === username && isPostScored(p));
@@ -6498,6 +6523,28 @@ startupDone = true;
   };
   // slide do campeão: campeonato com vários títulos (um por competição)
   const multiChampionsEvent = slide => { const ev = latestChampion(); return ev && slide.championsOf === ev.id && Array.isArray(ev.champions) && ev.champions.length > 1 ? ev : null; };
+  /* Slide "Campeões do campeonato": carta do membro + foto do peixe de cada título, até 3 campeões por slide.
+     Maior e menor peixe: a foto da captura que deu o título. Demais títulos: a foto escolhida pelo administrador
+     (enquanto não escolhe, a captura mais recente do campeão naquele título). */
+  const CHAMPS_PER_SLIDE = 3;
+  const champsEligible = () => getChamps().filter(c => c.settled && Array.isArray(c.champions) && c.champions.some(t => t.user)).sort((a, b) => b.end - a.end);
+  const champsSlideEvent = s => { const c = s && s.champId && getChamps().find(x => x.id === s.champId); return c && c.settled && Array.isArray(c.champions) ? c : null; };
+  const champsTitles = c => c ? c.champions.filter(t => t.user && getUsers().some(u => u.username === t.user)) : [];
+  const titleComp = (c, t) => (c.competitions || []).find(k => k && k.id === String(t.key).split(':')[0]) || null;
+  const titlePhotoFixed = (c, t) => { const k = titleComp(c, t); return !!k && (k.type === 'biggest' || k.type === 'smallest'); };
+  const titlePhotoOptions = (c, t) => {
+    const r = c.results && c.results[t.key], byId = id => posts.find(p => p.id === id && p.user === t.user && isPostScored(p));
+    const ids = r && Array.isArray(r.posts) && r.posts.length ? (titlePhotoFixed(c, t) ? r.posts.slice(0, 1) : r.posts) : null;
+    const list = ids ? ids.map(byId).filter(Boolean) : titlePhotoFixed(c, t) ? [] : champPosts(c).filter(p => p.user === t.user && isPostScored(p));
+    return list.sort((a, b) => (Number(b.captureTime) || b.created) - (Number(a.captureTime) || a.created));
+  };
+  const titlePhoto = (photos, c, t) => { const opts = titlePhotoOptions(c, t), pick = !titlePhotoFixed(c, t) && photos && photos[t.key]; return (pick && opts.find(p => p.id === pick)) || opts[0] || null; };
+  const expandSlides = arr => arr.flatMap(s => {
+    if (s.type !== 'champions') return [s];
+    const n = champsTitles(champsSlideEvent(s)).length; if (!n) return [];
+    const parts = Math.ceil(n / CHAMPS_PER_SLIDE);
+    return Array.from({ length: parts }, (_, k) => ({ ...s, _part: k, _parts: parts }));
+  });
   const titleValue = tt => tt.value == null ? '' : tt.unit === 'cm' ? `${String(tt.value).replace('.', ',')} cm` : tt.unit === 'pts' ? `${fmtNum(tt.value)} pts` : tt.unit ? `${tt.value} ${tt.unit}` : String(tt.value);
   const champCardClone = (user, ribbonText) => {
     const clone = freshCard();
@@ -6523,10 +6570,23 @@ startupDone = true;
     } catch (_) { slide.dataset.slideTone = 'on-dark'; }
   };
   const renderHero = () => {
-    const base = visibleSlides();
-    const list = base.length ? base : heroSlides.filter(s => s.type !== 'ranking-champion').slice(0, 1);
+    const base = expandSlides(visibleSlides());
+    const list = base.length ? base : heroSlides.filter(s => s.type !== 'ranking-champion' && s.type !== 'champions').slice(0, 1);
     if (car.idx >= list.length) car.idx = 0;
     $('heroSlides').innerHTML = list.map((s, i) => {
+      if (s.type === 'champions') {
+        const c = champsSlideEvent(s), all = champsTitles(c), part = all.slice(s._part * CHAMPS_PER_SLIDE, (s._part + 1) * CHAMPS_PER_SLIDE), H = i === 0 ? 'h1' : 'h2';
+        return `<div class="slide champ-slide champ-multi-slide champs-slide" role="group" aria-roledescription="slide" aria-label="${i + 1} de ${list.length}">
+          <div class="champ-info"><span class="champ-tag">${trophyIcon} ${esc(s.title || 'Campeões da edição')}</span>
+            <${H} class="slide-title">${esc(c.name)}<span>${all.length} ${all.length === 1 ? 'campeão' : 'campeões'}${s._parts > 1 ? ` · ${s._part + 1} de ${s._parts}` : ''}</span></${H}>
+            <i class="brush" aria-hidden="true"></i><p class="champ-ed">${s.sub ? `${esc(s.sub)} · ` : ''}${esc(champRange(c))}</p>
+            <ul class="champ-titles">${part.map(tt => `<li><b>${esc(displayName(tt.user))}</b><small>${esc(tt.title)}${titleValue(tt) ? ` · ${esc(titleValue(tt))}` : ''}</small></li>`).join('')}</ul>
+            ${s.text ? `<p class="champ-text">${esc(s.text)}</p>` : ''}
+            <div class="hero-cta">${buttonHTML(s.b1, 'btn-primary')}${buttonHTML(s.b2, 'btn-ghost')}</div>
+          </div><div class="slide-media champ-multi champs-row" style="--n:${part.length}">${part.map(tt => { const p = titlePhoto(s.photos, c, tt);
+            return `<figure class="champ-mslot"><div class="champs-duo"><div class="champ-slide-card" data-champs-user="${esc(tt.user)}"></div>${p ? `<span class="champs-fish"><img src="${BLANK_IMG}" data-slide-post="${esc(p.id)}" alt="Captura de ${esc(displayName(tt.user))}: ${esc(p.speciesName)}"><small>${esc(p.speciesName)}</small></span>` : ''}</div><figcaption>${esc(tt.title)}${titleValue(tt) ? `<small>${esc(titleValue(tt))}</small>` : ''}</figcaption></figure>`; }).join('')}</div>
+        </div>`;
+      }
       const multiEvent = s.type === 'champion' && multiChampionsEvent(s);
       if (multiEvent) {
         // campeonato com competições: todos os campeões no mesmo slide, cada carta com o seu título
@@ -6587,6 +6647,7 @@ startupDone = true;
       if (img.complete && img.naturalWidth) setSlideContrast(slide, img);
       else img.addEventListener('load', () => setSlideContrast(slide, img), { once: true });
     });
+    $('heroSlides').querySelectorAll('[data-champs-user]').forEach(slot => { try { slot.appendChild(champCardClone(slot.dataset.champsUser, null)); } catch (_) {} });
     [...$('heroSlides').querySelectorAll('[data-champ-multi]')].forEach(slot => {
       const slide = list.find(s => s.id === slot.dataset.champMulti), ev = slide && multiChampionsEvent(slide), tt = ev && ev.champions[Number(slot.dataset.i)];
       if (tt && getUsers().some(u => u.username === tt.user)) slot.appendChild(champCardClone(tt.user, null));
@@ -6614,6 +6675,11 @@ startupDone = true;
     const slides = $('heroSlides').children, n = slides.length; if (!n) return;
     car.idx = (i + n) % n;
     [...slides].forEach((el, k) => { const on = k === car.idx; el.classList.toggle('on', on); el.setAttribute('aria-hidden', String(!on)); el.inert = !on; });
+    slides[car.idx].querySelectorAll('img[data-slide-post]').forEach(img => {
+      const p = posts.find(x => x.id === img.dataset.slidePost), box = document.createElement('span');
+      if (!p) { img.removeAttribute('data-slide-post'); return; }
+      box.innerHTML = `<img ${postImgAttrs(p, 'thumb')} alt="${esc(img.alt)}">`; img.replaceWith(box.firstChild);
+    });
     $('heroDots').querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-current', String(k === car.idx)));
   };
   const restartAuto = () => {
@@ -6682,7 +6748,7 @@ startupDone = true;
       const src = resolveImage(s.image), hidden = s.visible === false;
       return `<li>
         <span class="thumb ${src ? (s.layout === 'overlay' ? 'photo' : '') : 'logo-img'}" ${src ? `style="background-image:url('${src}')"` : ''}></span>
-        <span class="grow"><b>${esc(s.title || 'Slide sem título')}${s.type === 'champion' ? ' <span class="hidden-tag">Campeão do campeonato</span>' : s.type === 'ranking-champion' ? ' <span class="hidden-tag">Premiação do ranking</span>' : ''}${s.layout === 'overlay' ? ' <span class="hidden-tag">Imagem de fundo</span>' : ''}</b><small>${esc(s.championUser ? `Campeão selecionado: ${displayName(s.championUser)}` : s.sub || s.text || '')}</small></span>
+        <span class="grow"><b>${esc(s.title || 'Slide sem título')}${s.type === 'champions' ? ' <span class="hidden-tag">Campeões do campeonato</span>' : s.type === 'champion' ? ' <span class="hidden-tag">Campeão do campeonato</span>' : s.type === 'ranking-champion' ? ' <span class="hidden-tag">Premiação do ranking</span>' : ''}${s.layout === 'overlay' ? ' <span class="hidden-tag">Imagem de fundo</span>' : ''}</b><small>${esc(s.type === 'champions' ? ((c => c ? `${c.name} · ${champsTitles(c).length} campeões` : 'Escolha o campeonato')(champsSlideEvent(s))) : s.championUser ? `Campeão selecionado: ${displayName(s.championUser)}` : s.sub || s.text || '')}</small></span>
         ${hidden ? '<span class="hidden-tag">Oculto</span>' : ''}
         ${iconBtn('up', s.id, 'Mover para cima', ic.up, i === 0)}
         ${iconBtn('down', s.id, 'Mover para baixo', ic.down, i === heroSlides.length - 1)}
@@ -6692,10 +6758,36 @@ startupDone = true;
       </li>`;
     }).join('');
   };
-  const openSlideForm = s => {
-    editingId = s ? s.id : null;
-    const championSlide = !!s && (s.type === 'champion' || s.type === 'ranking-champion');
-    $('slideChampionPicker').hidden = !championSlide; $('sChampionUser').required = false;
+  let slideFormType = '', champsDraft = {};
+  const renderChampsTitles = () => {
+    const c = getChamps().find(x => x.id === $('sChampsEvent').value), box = $('sChampsTitles');
+    if (!c) { box.innerHTML = '<p class="hint">Nenhum campeonato premiado com competições ainda.</p>'; return; }
+    box.innerHTML = champsTitles(c).map(t => {
+      const opts = titlePhotoOptions(c, t), cur = titlePhoto(champsDraft, c, t), fixed = titlePhotoFixed(c, t);
+      return `<div class="sc-title"><div class="sc-head"><b>${esc(t.title)}</b><small>${esc(displayName(t.user))}${titleValue(t) ? ` · ${esc(titleValue(t))}` : ''}</small></div>
+        <p class="hint">${fixed ? 'Foto da captura que deu o título (automática).' : opts.length ? 'Escolha a foto que aparece no slide.' : ''}</p>
+        ${opts.length ? `<div class="sc-photos">${opts.map(p => `<button type="button" class="sc-photo" data-sc-key="${esc(t.key)}" data-sc-post="${esc(p.id)}" aria-pressed="${!!cur && cur.id === p.id}" ${fixed ? 'disabled' : ''}><img ${postImgAttrs(p, 'thumb')} alt=""><span>${esc(p.speciesName)}</span></button>`).join('')}</div>` : '<p class="hint">Sem captura disponível: o slide mostra só a carta.</p>'}</div>`;
+    }).join('');
+  };
+  $('sChampsEvent').addEventListener('change', () => { champsDraft = {}; renderChampsTitles(); });
+  $('sChampsTitles').addEventListener('click', e => {
+    const b = e.target.closest('[data-sc-post]'); if (!b || b.disabled) return;
+    champsDraft[b.dataset.scKey] = b.dataset.scPost;
+    $('sChampsTitles').querySelectorAll(`[data-sc-key="${CSS.escape(b.dataset.scKey)}"]`).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  });
+  const openSlideForm = (s, type = '') => {
+    editingId = s ? s.id : null; slideFormType = s ? s.type || '' : type;
+    const champsSlide = slideFormType === 'champions';
+    $('slideChampsPicker').hidden = !champsSlide;
+    if (champsSlide) {
+      const list = champsEligible(), curId = s && s.champId;
+      const extra = curId && !list.some(c => c.id === curId) ? getChamps().filter(c => c.id === curId) : [];
+      $('sChampsEvent').innerHTML = [...list, ...extra].map(c => `<option value="${esc(c.id)}">${esc(c.name)} · ${esc(fmtDay(c.end - 1))}</option>`).join('') || '<option value="">Nenhum campeonato premiado</option>';
+      $('sChampsEvent').value = curId || (list[0] ? list[0].id : '');
+      champsDraft = { ...((s && s.photos) || {}) }; renderChampsTitles();
+    }
+    const championSlide = champsSlide || (!!s && (s.type === 'champion' || s.type === 'ranking-champion'));
+    $('slideChampionPicker').hidden = !championSlide || champsSlide; $('sChampionUser').required = false;
     $('slideLayoutField').hidden = championSlide; $('sLayout').value = s && s.layout === 'overlay' ? 'overlay' : 'split';
     $('sChampionHint').textContent = s && s.type === 'ranking-champion'
       ? 'Cada salvamento cria um registro próprio, mesmo que o membro já tenha sido campeão. Os registros mais recentes aparecem primeiro.'
@@ -6705,7 +6797,7 @@ startupDone = true;
     $('sChampionUser').innerHTML = '<option value="">Sem campeão</option>' + candidates.map(u => `<option value="${esc(u.username)}" ${u.active === false ? 'disabled' : ''}>${esc(displayName(u.username))} (@${esc(u.username)})${u.active === false ? ' · desativado' : ''}</option>`).join('');
     $('sChampionUser').value = selectedUser;
     $('slideImageField').hidden = championSlide;
-    $('sTitle').value = s ? s.title : ''; $('sSub').value = s ? s.sub || '' : ''; $('sText').value = s ? s.text || '' : '';
+    $('sTitle').value = s ? s.title : champsSlide ? 'Campeões da edição' : ''; $('sSub').value = s ? s.sub || '' : ''; $('sText').value = s ? s.text || '' : '';
     const b1 = (s && s.b1) || { label: '', target: '#conceito', url: '' }, b2 = (s && s.b2) || { label: '', target: '#conceito', url: '' };
     $('b1Label').value = b1.label; $('b1Target').value = b1.target; $('b1Url').value = b1.url || '';
     $('b2Label').value = b2.label; $('b2Target').value = b2.target; $('b2Url').value = b2.url || '';
@@ -6713,8 +6805,9 @@ startupDone = true;
     syncUrlFields(); setSlideThumb();
     slideForm.hidden = false; $('slideNew').hidden = true; softFocus($('sTitle'));
   };
-  const closeSlideForm = () => { slideForm.hidden = true; $('slideNew').hidden = false; editingId = null; };
+  const closeSlideForm = () => { slideForm.hidden = true; $('slideNew').hidden = false; editingId = null; slideFormType = ''; };
   $('slideNew').addEventListener('click', () => { if (isAdmin()) openSlideForm(null); });
+  $('champsSlideNew').addEventListener('click', () => { if (isAdmin()) openSlideForm(null, 'champions'); });
   $('champRestore').addEventListener('click', async () => {
     if (!isAdmin() || heroSlides.some(s => s.type === 'champion')) return;
     const prev = JSON.parse(JSON.stringify(heroSlides)); heroSlides.push(defaultChampionSlide());
@@ -6749,16 +6842,20 @@ startupDone = true;
     e.preventDefault();
     if (slideImagePending) await slideImagePending;
     const title = $('sTitle').value.trim();
-    const priorSlide = editingId && heroSlides.find(s => s.id === editingId), championSlide = priorSlide && (priorSlide.type === 'champion' || priorSlide.type === 'ranking-champion');
+    const priorSlide = editingId && heroSlides.find(s => s.id === editingId), champsSlide = slideFormType === 'champions';
+    const championSlide = champsSlide || (priorSlide && (priorSlide.type === 'champion' || priorSlide.type === 'ranking-champion'));
+    const champId = champsSlide ? $('sChampsEvent').value : '';
+    if (champsSlide && !getChamps().some(c => c.id === champId)) { slideError.textContent = 'Escolha o campeonato do slide.'; $('sChampsEvent').focus(); return; }
     const layout = championSlide ? (priorSlide.layout || 'split') : $('sLayout').value;
     if (layout === 'overlay' && !slideImage) { slideError.textContent = 'Adicione uma imagem para usar o modo de fundo.'; $('sImage').focus(); return; }
-    const championUser = championSlide ? $('sChampionUser').value : '';
+    const championUser = championSlide && !champsSlide ? $('sChampionUser').value : '';
     if (championSlide && championUser && !getUsers().some(u => u.username === championUser && u.active !== false)) { slideError.textContent = 'Selecione um membro ativo ou deixe o campo vazio.'; $('sChampionUser').focus(); return; }
     const btn = n => ({ label: $(`b${n}Label`).value.trim(), target: $(`b${n}Target`).value, url: $(`b${n}Url`).value.trim() });
     const b1 = btn(1), b2 = btn(2);
     for (const [b, n] of [[b1, 'principal'], [b2, 'secundário']])
       if (b.label && b.target === 'url' && !/^https?:\/\/\S+$/i.test(b.url)) { slideError.textContent = `Informe um link válido (começando com https://) para o botão ${n}.`; return; }
-    const data = { title, sub: $('sSub').value.trim(), text: $('sText').value.trim(), b1, b2, image: championSlide ? '' : slideImage, ...(championSlide ? { championUser } : { layout }) };
+    const data = { title, sub: $('sSub').value.trim(), text: $('sText').value.trim(), b1, b2, image: championSlide ? '' : slideImage,
+      ...(champsSlide ? { type: 'champions', champId, photos: Object.fromEntries(Object.entries(champsDraft).filter(([, v]) => v)) } : championSlide ? { championUser } : { layout }) };
     const prev = JSON.parse(JSON.stringify(heroSlides));
     if (editingId) heroSlides = heroSlides.map(s => s.id === editingId ? { ...s, ...data } : s);
     else heroSlides.push({ id: uid(), visible: true, ...data });
@@ -7889,7 +7986,18 @@ startupDone = true;
         }
         if (isLatest) {
           const firstUser = (titles.find(t => t.user && activeUser(t.user)) || {}).user || null;
-          heroSlides.forEach(s => { if (s.type === 'champion' && firstUser && (s.championUser !== firstUser || (s.championsOf || null) !== (multi ? c.id : null))) { s.championUser = firstUser; if (multi) s.championsOf = c.id; else delete s.championsOf; slidesChanged = true; } });
+          const autoHide = type => heroSlides.forEach(s => { if (s.type === type && s.visible !== false) { s.visible = false; s.autoHidden = true; } });
+          if (multi && firstUser) {
+            // vários campeões: o slide "Campeões do campeonato" passa a mostrar este campeonato (uma vez por campeonato)
+            let cs = heroSlides.find(s => s.type === 'champions');
+            if (!cs || cs.champId !== c.id) {
+              if (!cs) { cs = defaultChampsSlide(); const at = heroSlides.findIndex(s => s.type === 'champion'); heroSlides.splice(at >= 0 ? at + 1 : heroSlides.length, 0, cs); }
+              cs.champId = c.id; cs.photos = {}; cs.visible = true; delete cs.autoHidden; autoHide('champion'); slidesChanged = true;
+            }
+          } else if (!multi && firstUser) {
+            heroSlides.forEach(s => { if (s.type === 'champion' && (s.championUser !== firstUser || s.championsOf)) {
+              s.championUser = firstUser; delete s.championsOf; if (s.autoHidden) { s.visible = true; delete s.autoHidden; } autoHide('champions'); slidesChanged = true; } });
+          }
         }
       }
       if (!awardsChanged) return;
