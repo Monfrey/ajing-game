@@ -2889,7 +2889,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, updatePassword, setPersistence, inMemoryPersistence } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection as fsCol, doc as fsDoc, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, writeBatch, arrayUnion, arrayRemove, runTransaction, deleteField, getDocFromCache, query, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection as fsCol, doc as fsDoc, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, writeBatch, arrayUnion, arrayRemove, runTransaction, deleteField, getDocFromCache, query, where, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 /* =====================================================================
    CONFIGURAÇÃO DO FIREBASE
@@ -2953,6 +2953,16 @@ const C = {}; [...PUBLIC_COLS, ...MEMBER_COLS, ...LAZY_COLS].forEach(n => { C[n]
 C.postAudits = {}; C.memberMessages = {};
 const fbHooks = { refresh: null };
 const clean = x => JSON.parse(JSON.stringify(x ?? null));
+// Horário real de chegada da publicação ao servidor (createdAt, gravado pelo próprio Firebase): é ele que vale
+// para o prazo dos campeonatos, e não o relógio do aparelho. Na memória vira serverAt (milissegundos); o valor
+// original fica guardado para ser regravado igual nas edições.
+const postCreatedAt = new Map();
+const docData = (name, d) => {
+  const v = d.data({ serverTimestamps: 'estimate' });
+  if (name === 'posts' && v && v.createdAt && typeof v.createdAt.toMillis === 'function') { postCreatedAt.set(d.id, v.createdAt); v.serverAt = v.createdAt.toMillis(); delete v.createdAt; }
+  return v;
+};
+const postOut = (d, fresh = false) => { const o = { ...d }; delete o.serverAt; delete o.createdAt; const raw = postCreatedAt.get(d.id); if (fresh) o.createdAt = serverTimestamp(); else if (raw) o.createdAt = raw; return o; };
 const sortKeys = x => Array.isArray(x) ? x.map(sortKeys) : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => { o[k] = sortKeys(x[k]); return o; }, {}) : x;
 const same = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
 
@@ -2966,19 +2976,19 @@ const listen = (name, ref = fsCol(fdb, name)) => new Promise(resolve => {
     gotData[name] = true;
     if (name === 'config' && (!snap.metadata.fromCache || snap.docs.some(d => d.id === 'siteContent'))) window.__ajingSiteConfigLoaded = true;
     if (first) {
-      const initial = {}; snap.forEach(d => { initial[d.id] = d.data(); }); C[name] = initial; done();
+      const initial = {}; snap.forEach(d => { initial[d.id] = docData(name, d); }); C[name] = initial; done();
     } else {
       const changes = snap.docChanges();
       if (changes.length) {
         const current = C[name] || {};
         const likesOnly = name === 'posts' && changes.every(change => {
           if (change.type !== 'modified' || !current[change.doc.id]) return false;
-          const previous = current[change.doc.id], next = change.doc.data();
+          const previous = current[change.doc.id], next = docData(name, change.doc);
           const previousFields = { ...previous }, nextFields = { ...next };
           delete previousFields.likes; delete nextFields.likes;
           return same(previousFields, nextFields);
         });
-        changes.forEach(change => { if (change.type === 'removed') delete current[change.doc.id]; else current[change.doc.id] = change.doc.data(); });
+        changes.forEach(change => { if (change.type === 'removed') delete current[change.doc.id]; else current[change.doc.id] = docData(name, change.doc); });
         C[name] = current;
         if (likesOnly) {
           if ((!snap.metadata.fromCache || timedOut) && fbHooks.refresh) fbHooks.refresh('postLikes');
@@ -3178,17 +3188,17 @@ const postsDB = {
     await batch.commit();
     const n = { ...C.posts[post.id] }; delete n.photo; n.photoV = 1; C.posts = { ...C.posts, [post.id]: n };
   },
-  put: p => { const d = clean(p); C.posts = { ...C.posts, [d.id]: d }; return setDoc(fsDoc(fdb, 'posts', d.id), d); },
+  put: p => { const d = clean(p); C.posts = { ...C.posts, [d.id]: d }; return setDoc(fsDoc(fdb, 'posts', d.id), postOut(d)); },
   create: async (post, audit, media = null) => {
     const batch = writeBatch(fdb), data = clean(post);
-    batch.set(fsDoc(fdb, 'posts', data.id), data);
+    batch.set(fsDoc(fdb, 'posts', data.id), postOut(data, true));
     if (media) mediaWrites(batch, data.id, data.user, data.photoV || 1, media);
     batch.set(fsDoc(fdb, 'postAudits', data.id), { owner: data.user, ...clean(audit) });
     await batch.commit(); C.posts = { ...C.posts, [data.id]: data };
   },
   putWithAudit: async (post, audit, media = null) => {
     const batch = writeBatch(fdb), data = clean(post);
-    batch.set(fsDoc(fdb, 'posts', data.id), data);
+    batch.set(fsDoc(fdb, 'posts', data.id), postOut(data));
     if (media) mediaWrites(batch, data.id, data.user, data.photoV || 1, media);
     batch.set(fsDoc(fdb, 'postAudits', data.id), { owner: data.user, ...clean(audit) }, { merge: true });
     await batch.commit(); C.posts = { ...C.posts, [data.id]: data };
@@ -3198,7 +3208,7 @@ const postsDB = {
       id: data.id, postId: data.id, speciesName: data.speciesName || '', reason,
       created: reviewed, reviewer, read: false
     };
-    batch.set(fsDoc(fdb, 'posts', data.id), data);
+    batch.set(fsDoc(fdb, 'posts', data.id), postOut(data));
     batch.set(fsDoc(fdb, 'postAudits', data.id), { owner: data.user, ...(audit ? clean(audit) : { fileType: '', fileSize: 0, imageDate: '', software: '', possibleScreenshot: false, oldImageDate: false, dateUnverified: true }), reviewReason: reason, reviewed, reviewer }, { merge: true });
     batch.set(fsDoc(fdb, 'memberMessages', data.user, 'messages', data.id), message);
     await batch.commit(); C.posts = { ...C.posts, [data.id]: data };
@@ -4472,6 +4482,8 @@ startupDone = true;
     return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).format(ts);
   };
   const fullDate = ts => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeStyle: 'short' }).format(ts);
+  // horário exibido da publicação: o de chegada ao servidor; publicações antigas não têm, então usam o do aparelho
+  const postedAt = p => Number(p.serverAt) || p.created;
   const pinIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
   const postActionBtn = (id, action, label, path) => `<button class="post-del post-owner-action" type="button" data-post-action="${action}" data-post-id="${esc(id)}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg></button>`;
   const delBtn = id => postActionBtn(id, 'delete', 'Excluir publicação', '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>');
@@ -4488,7 +4500,7 @@ startupDone = true;
     const chosenPost = choices[p.speciesId];
     const portfolioControl = withPortfolioControl && p.status !== 'rejected'
       ? `<button class="portfolio-pick${chosenPost === p.id ? ' selected' : ''}" type="button" data-portfolio-pick="${esc(p.id)}" aria-pressed="${chosenPost === p.id}">${chosenPost === p.id ? '✓ No portfólio · remover' : chosenPost ? 'Trocar captura desta espécie' : 'Adicionar ao portfólio'}</button>` : '';
-    const time = `<time datetime="${new Date(p.created).toISOString()}" title="${fullDate(p.created)}">${timeAgo(p.created)}</time>`;
+    const time = `<time datetime="${new Date(postedAt(p)).toISOString()}" title="${fullDate(postedAt(p))}">${timeAgo(postedAt(p))}</time>`;
     const likeButton = `<button class="post-like-btn ${liked ? 'liked' : ''}" type="button" data-like-post="${esc(p.id)}" aria-pressed="${liked}" aria-label="${liked ? 'Descurtir' : 'Curtir'} publicação de ${esc(name)}" title="${liked ? 'Descurtir' : 'Curtir'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.2-8.8 10.3-8.8 10.3S3.2 13.9 3.2 8.7A4.7 4.7 0 0 1 12 6a4.7 4.7 0 0 1 8.8 2.7Z"/></svg><span class="post-like-count">${likes.length}</span></button>`;
     return `<article class="post ${compact ? 'compact' : ''}">
         <header class="post-head">
@@ -4568,7 +4580,7 @@ startupDone = true;
     const profile = readProfileOf(p.user), account = getUsers().find(u => u.username === p.user), level = levelInfo(pointsByUser.get(p.user) || 0).cur;
     return [p.id, p.user, p.photo, p.photoV, p.speciesName, isOrphanSpecies(p), p.speciesId, p.place, p.created, p.captureDate, p.caption, p.status, postPoints(p),
       currentUser(), displayName(p.user), profile.name, profile.fishingName, profile.photo, account?.seasonChampion, account?.goldHooks,
-      level?.n, level?.name, level?.symbol, level?.image, timeAgo(p.created)];
+      level?.n, level?.name, level?.symbol, level?.image, timeAgo(postedAt(p))];
   };
   const sameFeedSignature = (a, b) => !!a && a.length === b.length && a.every((value, index) => value === b[index]);
   const renderFeed = () => {
@@ -4920,8 +4932,9 @@ startupDone = true;
   const champDeadline = c => c.end + (c.metaRule ? CHAMP_POST_GRACE : 0);
   // Captura válida para o campeonato: nos campeonatos novos, vale a hora da foto (metadados) dentro do período
   // e a publicação até o prazo; fotos sem metadados não entram. Nos antigos, vale a hora da publicação.
+  // novos campeonatos: foto tirada no período e publicação recebida pelo servidor no período (sem margem; o relógio do aparelho não conta)
   const champPostInPeriod = (c, p) => c.metaRule
-    ? (Number(p.captureTime) >= c.start && Number(p.captureTime) < c.end && p.created >= c.start && p.created < champDeadline(c))
+    ? (Number(p.captureTime) >= c.start && Number(p.captureTime) < c.end && Number(p.serverAt) >= c.start && Number(p.serverAt) < champDeadline(c))
     : (p.created >= c.start && p.created < c.end);
   const daysUntil = ts => Math.max(0, Math.ceil((ts - Date.now()) / 86400000));
   const champStatus = c => Date.now() < c.start ? 'scheduled' : (Date.now() < c.end ? 'running' : 'ended');
@@ -7460,7 +7473,7 @@ startupDone = true;
       if (!audit.fileType) flags.push('Publicação antiga: verificação não registrada');
       return `<li data-post-review="${esc(p.id)}">
       <button class="post-review-thumb" type="button" data-review-open="${esc(p.id)}" aria-label="Ampliar captura de ${esc(displayName(p.user))}"><img ${postImgAttrs(p, 'thumb')} alt="Captura de ${esc(p.speciesName)}"></button>
-      <span class="grow"><b>${esc(displayName(p.user))} · ${esc(p.speciesName)}</b><small>Captura em ${captureDateLabel(p.captureDate)}${p.captureTime ? ` às ${fmtHour(p.captureTime)} (foto)` : ''} · enviada em ${fmtShort(p.created)} · ${esc(p.place || 'Local não informado')}${p.size > 0 ? ` · <b>${String(p.size).replace('.', ',')} cm</b>` : ''}${p.caption ? ` · ${esc(p.caption)}` : ''}</small>${flags.length ? `<small class="post-audit-warning" role="note">⚠ Verificação da imagem: ${flags.map(esc).join(' · ')}${audit.imageDate ? ` · Data EXIF: ${fmtShort(new Date(audit.imageDate))}` : ''}${audit.software ? ` · Software: ${esc(audit.software)}` : ''}</small>` : '<small class="post-audit-ok">Imagem com data EXIF dentro do limite.</small>'}</span>
+      <span class="grow"><b>${esc(displayName(p.user))} · ${esc(p.speciesName)}</b><small>Captura em ${captureDateLabel(p.captureDate)}${p.captureTime ? ` às ${fmtHour(p.captureTime)} (foto)` : ''} · publicada em ${fmtShort(postedAt(p))} às ${fmtHour(postedAt(p))}${p.serverAt ? '' : ' (relógio do aparelho)'} · ${esc(p.place || 'Local não informado')}${p.size > 0 ? ` · <b>${String(p.size).replace('.', ',')} cm</b>` : ''}${p.caption ? ` · ${esc(p.caption)}` : ''}</small>${flags.length ? `<small class="post-audit-warning" role="note">⚠ Verificação da imagem: ${flags.map(esc).join(' · ')}${audit.imageDate ? ` · Data EXIF: ${fmtShort(new Date(audit.imageDate))}` : ''}${audit.software ? ` · Software: ${esc(audit.software)}` : ''}</small>` : '<small class="post-audit-ok">Imagem com data EXIF dentro do limite.</small>'}</span>
       <span class="post-review-actions"><button class="btn btn-ghost review-edit-btn" type="button" data-post-review-act="edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Editar publicação</button><button class="btn btn-primary" type="button" data-post-review-act="approve">Validar pontos</button><button class="btn btn-danger" type="button" data-post-review-act="reject">Recusar pontos</button></span>
       <form class="review-edit-panel" data-review-form="reject-post" hidden novalidate><div class="field"><label>Motivo da recusa (visível ao membro)</label><textarea maxlength="500" rows="3" placeholder="Explique por que a pontuação foi recusada" required></textarea></div><div class="form-error" data-edit-error role="alert"></div><div class="form-actions"><button class="btn btn-danger" type="submit">Recusar e enviar mensagem</button><button class="btn btn-ghost" type="button" data-post-reject-cancel>Cancelar</button></div></form>
       <form class="review-edit-panel pq-edit" data-review-form="queue" hidden novalidate>
