@@ -442,6 +442,11 @@ export function init(ctx) {
 .cmp-hl.empty::after{display:none}
 .cmp-hl.empty>span:last-child{display:grid;justify-items:start}.cmp-hl.empty b{font-size:.92rem}.cmp-hl.empty small{color:var(--muted);font-size:.78rem}
 .cmp-hl-wait{font-size:1.3rem;line-height:1}
+/* a seção de competições ocupa a largura toda do evento (o .ev-hero alinha os filhos pelo conteúdo) */
+.ev-hero>.ev-comps,.ev-hero>.ev-meta-rule,.ev-hero>.ev-roster-after{justify-self:stretch;width:100%}
+.cmp-hl.empty{justify-content:start;justify-items:start}.cmp-hl.empty>.cmp-hl-wait{justify-self:start}
+/* inscritos abaixo das competições */
+.ev-roster-after{margin-top:18px;padding-top:16px;border-top:1px solid var(--ds-line,var(--line))}
 /* competições lado a lado (computador e tablet) */
 .cmp-grid{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:18px;align-items:start}
 .cmp-col{min-width:0;padding:12px 14px 6px;border:1px solid var(--ds-line,var(--line));border-radius:var(--ds-radius,6px);background:var(--surface)}
@@ -530,6 +535,7 @@ export function init(ctx) {
     const rankHTML = rows.length ? `<ol class="ev-rank-list">${rows.map(r => `<li><span class="ev-rank-pos">${r.pos}º</span><span><b>${esc(displayName(r.user))}</b><small>${fmtNum(r.points)} pts · ${r.count} ${r.count === 1 ? 'captura' : 'capturas'}</small></span>${r.user === currentUser() ? '<span class="role-badge">Você</span>' : ''}</li>`).join('')}</ol>` : '<div class="empty-row">O ranking será atualizado com as capturas dos inscritos publicadas durante o campeonato.</div>';
     const rosterHTML = roster && roster.length ? `<ul class="ev-rank-list">${roster.map(user => `<li><span class="ev-rank-pos">•</span><span><b>${esc(displayName(user))}</b>${user === currentUser() ? '<small>Você</small>' : ''}</span></li>`).join('')}</ul>`
       : roster ? '<div class="empty-row">Ainda não há participantes inscritos.</div>' : '<div class="empty-row">Este campeonato foi criado antes do cadastro de inscrições.</div>';
+    const rosterBox = `<section class="ev-detail-box"><h5>Participantes inscritos (${count})</h5>${rosterHTML}</section>`;
     const joinLabel = joined ? 'Inscrição confirmada' : pendingJoin ? 'Solicitação aguardando aprovação' : registrationOpen(c) ? 'Inscrições abertas' : st === 'running' || st === 'ended' ? 'Inscrições encerradas'
       : !Number.isFinite(c.registrationStart) || !Number.isFinite(c.registrationEnd) ? 'Inscrição não configurada'
       : Date.now() < c.registrationStart ? 'Inscrições ainda não abertas' : 'Inscrições encerradas';
@@ -537,7 +543,7 @@ export function init(ctx) {
       <article class="ev-hero">${eventBannerHTML(c, 'ev-detail-banner')}<div class="ev-detail-heading"><span class="req-status ${st === 'running' ? 'approved' : 'pending'}">${status}</span><h4>${esc(c.name)}</h4><p class="ev-detail-meta">${champRange(c)}${c.desc ? ` · ${esc(c.desc)}` : ''}</p></div>
         <div class="ev-registration"><span><b>${joinLabel}${joined ? ' · você está participando' : ''}</b><small>${regRange(c)} · ${count} ${count === 1 ? 'inscrito' : 'inscritos'}</small></span>${canJoin ? `<button class="btn btn-primary" type="button" data-enroll="${esc(c.id)}">Solicitar inscrição</button>` : ''}</div>
         <div class="ev-detail-grid"><section class="ev-detail-box"><h5>Prêmios</h5>${prizesHTML}</section><section class="ev-detail-box"><h5>Regras</h5><p class="ev-detail-copy">${c.rules ? esc(c.rules).replace(/\n/g, '<br>') : 'Regras não informadas.'}</p></section>
-          <section class="ev-detail-box"><h5>Ranking</h5>${activeComps(c).length ? '' : (hlEnded = st === 'ended' && !!c.settled, pointsLeaderHL(c))}<p class="muted">Publicações dos inscritos aprovados no Social Fish entre ${champRange(c)}.</p>${rankHTML}</section><section class="ev-detail-box"><h5>Participantes inscritos (${count})</h5>${rosterHTML}</section></div>${metaRuleNoteHTML(c)}${competitionsHTML(c)}</article>`;
+          ${activeComps(c).length ? '' : `<section class="ev-detail-box"><h5>Ranking</h5>${(hlEnded = st === 'ended' && !!c.settled, pointsLeaderHL(c))}<p class="muted">Publicações dos inscritos aprovados no Social Fish entre ${champRange(c)}.</p>${rankHTML}</section>`}${activeComps(c).length ? '' : rosterBox}</div>${metaRuleNoteHTML(c)}${competitionsHTML(c)}${activeComps(c).length ? `<div class="ev-detail-grid ev-roster-after">${rosterBox}</div>` : ''}</article>`;
   };
   const eventSeasonLinkHTML = () => {
     const season = currentRankSeason(), next = rankSchedulePeriods().filter(p => p.enabled && p.start > Date.now()).sort((a, b) => a.start - b.start)[0];
