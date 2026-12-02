@@ -4894,8 +4894,8 @@ startupDone = true;
   const fmtHour = ts => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   // Campeonatos novos (metaRule) têm horário de início e término; o término é exclusivo (minuto final + 1 min)
   const champRange = c => c.metaRule ? `${fmtDay(c.start)}, ${fmtHour(c.start)} a ${fmtDay(c.end - 60000)}, ${fmtHour(c.end - 60000)}` : `${fmtDay(c.start)} a ${fmtDay(c.end - 1)}`;
-  // Prazo para publicar as fotos tiradas durante o campeonato: 24 h após o término (campeonatos novos)
-  const CHAMP_POST_GRACE = 86400000;
+  // Prazo para publicar: o próprio horário de encerramento (a foto precisa ser tirada e publicada dentro do período)
+  const CHAMP_POST_GRACE = 0;
   const champDeadline = c => c.end + (c.metaRule ? CHAMP_POST_GRACE : 0);
   // Captura válida para o campeonato: nos campeonatos novos, vale a hora da foto (metadados) dentro do período
   // e a publicação até o prazo; fotos sem metadados não entram. Nos antigos, vale a hora da publicação.

@@ -140,7 +140,7 @@ export function init(ctx) {
   const countHTML = (c, k) => {
     const rows = countRanking(c, k);
     return `<p class="muted cmp-note">Capturas válidas durante o campeonato. Empate: vale quem chegou primeiro ao total.</p>`
-      + (rows.length ? `<ol class="cmp-list">${rows.map(r => `<li class="${r.pos === 1 && r.count ? 'lead' : ''}"><span class="ev-rank-pos">${r.pos}º</span><span class="grow">${userCell(r.user)}${r.count ? `<small>Total alcançado em ${fmtDT(r.time)}</small>` : ''}</span><span class="cmp-val">${r.count} ${r.count === 1 ? 'captura' : 'capturas'}</span></li>`).join('')}</ol>`
+      + (rows.length ? `<ol class="cmp-list">${rows.map(r => `<li class="${r.pos === 1 && r.count ? 'lead' : ''}"><span class="ev-rank-pos">${r.count ? r.pos + "º" : "–"}</span><span class="grow">${userCell(r.user)}${r.count ? `<small>Total alcançado em ${fmtDT(r.time)}</small>` : ''}</span><span class="cmp-val">${r.count} ${r.count === 1 ? 'captura' : 'capturas'}</span></li>`).join('')}</ol>`
         : '<div class="empty-row">Ainda não há participantes.</div>');
   };
   const speciesHTML = (c, k) => {
@@ -215,17 +215,28 @@ export function init(ctx) {
     return '';
   };
   const catLeaderHL = (c, k, key, r) => { const top = r.rows[0]; return leaderHL(key, top && top.score && { user: top.user, value: `${top.score} de ${top.total} ${top.total === 1 ? 'espécie' : 'espécies'}`, sub: top.complete ? 'Categoria completa' : 'Última espécie em destaque', post: top.done.slice().sort((a, b) => shotTime(b) - shotTime(a))[0] || null }); };
+  const wideComps = window.matchMedia('(min-width:900px)');
+  try { wideComps.addEventListener('change', () => renderEvents()); } catch (_) {}
   const competitionsHTML = c => {
     const comps = activeComps(c); if (!comps.length) return '';
     hlEnded = champStatus(c) === 'ended' && !!c.settled;
     let sel = compTab[c.id]; if (!comps.some(k => k.id === sel)) sel = comps[0].id; compTab[c.id] = sel;
     const k = comps.find(x => x.id === sel);
-    const body = (k.type === 'species' ? '' : championBanner(c, k.id) + compLeaderHL(c, k)) + (k.type === 'species' ? speciesHTML(c, k) : k.type === 'count' ? countHTML(c, k) : k.type === 'points' ? pointsHTML(c, k) : sizeHTML(c, k));
+    const bodyOf = k => (k.type === 'species' ? '' : championBanner(c, k.id) + compLeaderHL(c, k)) + (k.type === 'species' ? speciesHTML(c, k) : k.type === 'count' ? countHTML(c, k) : k.type === 'points' ? pointsHTML(c, k) : sizeHTML(c, k));
+    const label = x => COMP_TYPES[x.type] && COMP_TYPES[x.type].label !== x.name ? `<small>${COMP_TYPES[x.type].label}</small>` : '';
+    // computador e tablet: todas as competições lado a lado (até 3 por linha); o desafio de espécies ocupa a linha inteira
+    if (wideComps.matches) {
+      const cols = comps.filter(x => x.type !== 'species'), wide = comps.filter(x => x.type === 'species');
+      const col = x => `<article class="cmp-col${x.type === 'species' ? ' wide' : ''}"><h6>${label(x)}${esc(x.name)}</h6>${x.desc ? `<p class="cmp-desc">${esc(x.desc)}</p>` : ''}<div class="cmp-body">${bodyOf(x)}</div></article>`;
+      return `<section class="ev-comps" aria-label="Competições"><h5>Competições</h5>
+        ${cols.length ? `<div class="cmp-grid" style="--cols:${Math.min(3, cols.length)}">${cols.map(col).join('')}</div>` : ''}${wide.map(col).join('')}</section>`;
+    }
+    const body = bodyOf(k);
     return `<section class="ev-comps" aria-label="Competições"><h5>Competições</h5>
       <div class="cmp-tabs" role="tablist">${comps.map(x => `<button type="button" role="tab" data-comp-tab="${esc(x.id)}" data-champ="${esc(c.id)}" aria-selected="${x.id === sel}">${COMP_TYPES[x.type] && COMP_TYPES[x.type].label !== x.name ? `<small>${COMP_TYPES[x.type].label}</small>` : ''}${esc(x.name)}</button>`).join('')}</div>
       ${k.desc ? `<p class="cmp-desc">${esc(k.desc)}</p>` : ''}<div class="cmp-body">${body}</div></section>`;
   };
-  const metaRuleNoteHTML = c => c.metaRule ? `<p class="ev-meta-rule">Valem as fotos tiradas entre <b>${fmtDT(c.start)}</b> e <b>${fmtDT(c.end - 60000)}</b> (horário registrado na própria foto) e publicadas até <b>${fmtDT(champDeadline(c) - 60000)}</b>. Fotos sem dados da câmera não contam no campeonato.</p>` : '';
+  const metaRuleNoteHTML = c => c.metaRule ? `<p class="ev-meta-rule">Valem as fotos tiradas e publicadas entre <b>${fmtDT(c.start)}</b> e <b>${fmtDT(c.end - 60000)}</b>. O horário da foto é o registrado na própria imagem; publicações depois do encerramento não contam. Fotos sem dados da câmera não contam no campeonato.</p>` : '';
 
   /* ----- Administração: construtor de competições (dentro do formulário do campeonato) ----- */
   let draft = null; // { metaRule, locked, competitions, speciesIndex }
@@ -427,9 +438,24 @@ export function init(ctx) {
 .cmp-hl-photo:hover{transform:rotate(0) scale(1.04)}
 .cmp-hl-photo img{width:100%;height:100%;object-fit:cover;display:block}
 .cmp-hl-photo span{position:absolute;left:0;right:0;bottom:0;padding:10px 4px 3px;background:linear-gradient(transparent,rgba(0,0,0,.65));color:#fff;font-size:.62rem;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cmp-hl.empty{grid-template-columns:auto 1fr;opacity:.85}
-.cmp-hl.empty>span:last-child{display:grid}.cmp-hl.empty small{color:var(--muted)}
-.cmp-hl-wait{font-size:1.6rem}
+.cmp-hl.empty{grid-template-columns:auto minmax(0,1fr);gap:10px;padding:10px 12px;background:var(--ds-soft,var(--surface-2));border:1px dashed var(--ds-line,var(--line));text-align:left}
+.cmp-hl.empty::after{display:none}
+.cmp-hl.empty>span:last-child{display:grid;justify-items:start}.cmp-hl.empty b{font-size:.92rem}.cmp-hl.empty small{color:var(--muted);font-size:.78rem}
+.cmp-hl-wait{font-size:1.3rem;line-height:1}
+/* competições lado a lado (computador e tablet) */
+.cmp-grid{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:18px;align-items:start}
+.cmp-col{min-width:0;padding:12px 14px 6px;border:1px solid var(--ds-line,var(--line));border-radius:var(--ds-radius,6px);background:var(--surface)}
+.cmp-col.wide{margin-top:18px}
+.cmp-col h6{display:grid;margin:0 0 4px;font-size:1rem}
+.cmp-col h6 small{font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.cmp-col .cmp-desc{margin:2px 0 0;font-size:.84rem}
+.cmp-col .cmp-hl{gap:10px;padding:10px}
+.cmp-col .cmp-hl-card{--hl:.22}
+.cmp-col .cmp-hl-photo{width:64px;border-width:2px}
+.cmp-col .cmp-hl-value{font-size:1.2rem}
+.cmp-col .cmp-hl-name{font-size:.92rem}
+.cmp-col .cmp-list>li{gap:8px}
+.cmp-col .cmp-thumb{width:36px;height:45px}
 .cmp-hl.is-new{animation:cmp-pop .7s cubic-bezier(.2,.8,.3,1.3)}
 .cmp-hl.is-new .cmp-hl-tag{background:linear-gradient(90deg,#f2101e,#f7c81e);color:#fff}
 @keyframes cmp-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
@@ -612,7 +638,7 @@ export function init(ctx) {
     $('chStartTime').value = c && meta ? fmtHour(c.start) : '00:00';
     $('chEndTime').value = c && meta ? fmtHour(c.end - 60000) : '23:59';
     if (c && meta) $('chEnd').value = toInput(c.end - 60000);
-    $('chEndHint').textContent = meta ? 'Vale até o minuto informado. As fotos precisam ter sido tiradas dentro do período (horário da foto) e publicadas em até 24 horas após o término.' : 'Inclui o dia inteiro.';
+    $('chEndHint').textContent = meta ? 'Vale até o minuto informado. As fotos precisam ser tiradas (horário da foto) e publicadas dentro do período.' : 'Inclui o dia inteiro.';
     draft = { metaRule: meta, locked, competitions: clone(c && Array.isArray(c.competitions) ? c.competitions : []), speciesIndex: clone(c && c.speciesIndex || {}) };
     renderBuilder();
     $('chError').textContent = ''; $('champForm').hidden = false; $('champNew').hidden = true; softFocus($('chName'));
