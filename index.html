@@ -4484,6 +4484,8 @@ startupDone = true;
   const fullDate = ts => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeStyle: 'short' }).format(ts);
   // horário exibido da publicação: o de chegada ao servidor; publicações antigas não têm, então usam o do aparelho
   const postedAt = p => Number(p.serverAt) || p.created;
+  // folga para a diferença natural entre o relógio do celular e o do servidor (a mesma das regras do Firebase)
+  const CLOCK_TOLERANCE = 120000;
   const pinIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
   const postActionBtn = (id, action, label, path) => `<button class="post-del post-owner-action" type="button" data-post-action="${action}" data-post-id="${esc(id)}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg></button>`;
   const delBtn = id => postActionBtn(id, 'delete', 'Excluir publicação', '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>');
@@ -4858,7 +4860,15 @@ startupDone = true;
         autoRejectedReason = autoRejectReason(job.audit, shotDate);
         const autoOk = !noScore && !autoRejectedReason && auditEligible(job.audit), now = Date.now();
         autoApproved = autoOk;
-        await postsDB.create({ id: uid(), user: currentUser(), speciesId: sp.id, speciesName: sp.name, points: sp.points, place, ...(munCode ? { mun: munCode } : {}), captureDate: shotDate, ...(captureTimeOf(job.audit) ? { captureTime: captureTimeOf(job.audit) } : {}), ...(job.size ? { size: job.size } : {}), caption: job.caption, photoV: 1, created: now, status: noScore || autoRejectedReason ? 'unscored' : autoOk ? 'approved' : 'pending', ...(autoOk ? { reviewed: now, reviewer: 'auto' } : {}) }, job.audit || { fileType: '', fileSize: 0, imageDate: '', imageTime: 0, software: '', possibleScreenshot: false, oldImageDate: false, dateUnverified: true }, { full: job.image, thumb: await makeThumb(job.image) });
+        const base = { id: uid(), user: currentUser(), speciesId: sp.id, speciesName: sp.name, points: sp.points, place, ...(munCode ? { mun: munCode } : {}), captureDate: shotDate, ...(captureTimeOf(job.audit) ? { captureTime: captureTimeOf(job.audit) } : {}), ...(job.size ? { size: job.size } : {}), caption: job.caption, photoV: 1, created: now };
+        const auditData = job.audit || { fileType: '', fileSize: 0, imageDate: '', imageTime: 0, software: '', possibleScreenshot: false, oldImageDate: false, dateUnverified: true }, media = { full: job.image, thumb: await makeThumb(job.image) };
+        try { await postsDB.create({ ...base, status: noScore || autoRejectedReason ? 'unscored' : autoOk ? 'approved' : 'pending', ...(autoOk ? { reviewed: now, reviewer: 'auto' } : {}) }, auditData, media); }
+        catch (e) {
+          // o servidor recusa aprovação automática quando a hora da foto é posterior à chegada (relógio do celular alterado):
+          // a captura vai para a validação de um administrador
+          if (!(autoOk && base.captureTime && e && e.code === 'permission-denied')) throw e;
+          autoApproved = false; await postsDB.create({ ...base, status: 'pending' }, auditData, media);
+        }
       }
       const editedId = job.editId;
       await loadPosts(); renderChampion(); renderAll();
@@ -7471,6 +7481,7 @@ startupDone = true;
       if (audit.possibleScreenshot) flags.push('Possível captura de tela (sinal de nome/software)');
       if (audit.dateUnverified || !audit.imageDate) flags.push('Data original não verificável (sem EXIF)');
       if (!audit.fileType) flags.push('Publicação antiga: verificação não registrada');
+      if (p.captureTime && p.serverAt && Number(p.captureTime) > Number(p.serverAt) + CLOCK_TOLERANCE) flags.push('Hora da foto posterior ao envio: o relógio do celular pode ter sido alterado');
       return `<li data-post-review="${esc(p.id)}">
       <button class="post-review-thumb" type="button" data-review-open="${esc(p.id)}" aria-label="Ampliar captura de ${esc(displayName(p.user))}"><img ${postImgAttrs(p, 'thumb')} alt="Captura de ${esc(p.speciesName)}"></button>
       <span class="grow"><b>${esc(displayName(p.user))} · ${esc(p.speciesName)}</b><small>Captura em ${captureDateLabel(p.captureDate)}${p.captureTime ? ` às ${fmtHour(p.captureTime)} (foto)` : ''} · publicada em ${fmtShort(postedAt(p))} às ${fmtHour(postedAt(p))}${p.serverAt ? '' : ' (relógio do aparelho)'} · ${esc(p.place || 'Local não informado')}${p.size > 0 ? ` · <b>${String(p.size).replace('.', ',')} cm</b>` : ''}${p.caption ? ` · ${esc(p.caption)}` : ''}</small>${flags.length ? `<small class="post-audit-warning" role="note">⚠ Verificação da imagem: ${flags.map(esc).join(' · ')}${audit.imageDate ? ` · Data EXIF: ${fmtShort(new Date(audit.imageDate))}` : ''}${audit.software ? ` · Software: ${esc(audit.software)}` : ''}</small>` : '<small class="post-audit-ok">Imagem com data EXIF dentro do limite.</small>'}</span>
