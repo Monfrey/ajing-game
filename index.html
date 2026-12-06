@@ -2587,7 +2587,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
           <div class="profile-layout">
             <div class="tcard-stage">
               <article class="tcard" id="tcard" aria-label="Carta de pescador">
-                <span class="tc-crown" data-k="crown" aria-label="Campeão da temporada" title="Campeão da temporada" hidden><svg viewBox="0 0 48 42" aria-hidden="true"><path class="crown-base" d="M4 10 14 18 23 4l9 14 12-8-5 26H9z"/><path class="crown-detail" d="m14 18 9-14 9 14-9 5z"/><circle class="crown-detail" cx="4" cy="8" r="2.5"/><circle class="crown-detail" cx="23" cy="3.5" r="2.5"/><circle class="crown-detail" cx="44" cy="8" r="2.5"/><path d="M11 32h28" fill="none" stroke="#8c5d00" stroke-width="2" stroke-linecap="round"/></svg></span>
+                <span class="tc-crown" data-k="crown" aria-label="Campeão" title="Campeão" hidden><svg viewBox="0 0 48 42" aria-hidden="true"><path class="crown-base" d="M4 10 14 18 23 4l9 14 12-8-5 26H9z"/><path class="crown-detail" d="m14 18 9-14 9 14-9 5z"/><circle class="crown-detail" cx="4" cy="8" r="2.5"/><circle class="crown-detail" cx="23" cy="3.5" r="2.5"/><circle class="crown-detail" cx="44" cy="8" r="2.5"/><path d="M11 32h28" fill="none" stroke="#8c5d00" stroke-width="2" stroke-linecap="round"/></svg></span>
                 <div class="tc-inner">
                   <header class="tc-top">
                     <span class="tc-stage" id="tcRole" data-k="role">Membro</span>
@@ -3092,7 +3092,8 @@ const fbWriteQuiet = (k, v) => {
   switch (k) {
     case 'ajing-users': return syncCol('users', (v || []).filter(u => u.uid).map(u => [u.uid, {
       username: u.username, role: u.role === 'admin' ? 'admin' : 'member', active: u.active !== false,
-      seasonChampion: !!u.seasonChampion, goldHooks: Math.max(0, Number(u.goldHooks) || 0) }]), fbIsAdmin());
+      seasonChampion: !!u.seasonChampion, goldHooks: Math.max(0, Number(u.goldHooks) || 0),
+      championshipCrowns: Array.isArray(u.championshipCrowns) ? [...new Set(u.championshipCrowns.filter(x => typeof x === 'string'))] : [] }]), fbIsAdmin());
     case 'ajing-species': {
       // A lista inteira vai num único documento; a coleção antiga fica intocada como cópia de segurança
       const list = (v || []).map(s => clean(s));
@@ -3387,6 +3388,41 @@ const fb = {
     group[id] = clean(data); const next = { ...cur, [kind]: group };
     tx.set(ref, next); C.config = { ...C.config, autoAwards: next };
     return true;
+  }),
+  claimChampionshipAward: (claimId, data, uid, champId, repairMissingHook = false) => runTransaction(fdb, async tx => {
+    const awardRef = fsDoc(fdb, 'config', 'autoAwards'), userRef = fsDoc(fdb, 'users', uid);
+    const [awardSnap, userSnap] = await Promise.all([tx.get(awardRef), tx.get(userRef)]);
+    if (!userSnap.exists()) return { claimed: false, repaired: false, changed: false };
+    const currentAwards = awardSnap.exists() ? awardSnap.data() : {}, claims = { ...(currentAwards.champs || {}) };
+    const previous = claims[claimId], user = userSnap.data(), patch = {};
+    const crowns = Array.isArray(user.championshipCrowns) ? user.championshipCrowns : [];
+    const crowned = !crowns.includes(champId);
+    if (crowned) patch.championshipCrowns = arrayUnion(champId);
+    let claimed = false, repaired = false;
+    if (!previous) {
+      claims[claimId] = { ...clean(data), hookAwarded: true };
+      patch.goldHooks = Math.min(999, Math.max(0, Number(user.goldHooks) || 0) + 1);
+      claimed = true;
+    } else if (repairMissingHook && !previous.hookAwarded) {
+      claims[claimId] = { ...previous, hookAwarded: true };
+      patch.goldHooks = Math.min(999, Math.max(0, Number(user.goldHooks) || 0) + 1);
+      repaired = true;
+    }
+    if (claimed || repaired) {
+      const next = { ...currentAwards, champs: claims };
+      tx.set(awardRef, next);
+      C.config = { ...C.config, autoAwards: next };
+    }
+    if (Object.keys(patch).length) {
+      tx.update(userRef, patch);
+      const local = C.users[uid] || {};
+      C.users = { ...C.users, [uid]: {
+        ...local,
+        ...(patch.goldHooks !== undefined ? { goldHooks: patch.goldHooks } : {}),
+        ...(!crowns.includes(champId) ? { championshipCrowns: [...crowns, champId] } : {})
+      } };
+    }
+    return { claimed, repaired, crowned, changed: Object.keys(patch).length > 0 };
   }),
   ensure: name => ensureCol(name),
   loaded: name => !!(lazy[name] && lazy[name].loaded),
@@ -6869,7 +6905,7 @@ startupDone = true;
     const championSlide = champsSlide || (priorSlide && (priorSlide.type === 'champion' || priorSlide.type === 'ranking-champion'));
     const champId = champsSlide ? $('sChampsEvent').value : '';
     if (champsSlide && !getChamps().some(c => c.id === champId)) { slideError.textContent = 'Escolha o campeonato do slide.'; $('sChampsEvent').focus(); return; }
-    const layout = championSlide ? (priorSlide.layout || 'split') : $('sLayout').value;
+    const layout = championSlide ? (priorSlide?.layout || 'split') : $('sLayout').value;
     if (layout === 'overlay' && !slideImage) { slideError.textContent = 'Adicione uma imagem para usar o modo de fundo.'; $('sImage').focus(); return; }
     const championUser = championSlide && !champsSlide ? $('sChampionUser').value : '';
     if (championSlide && championUser && !getUsers().some(u => u.username === championUser && u.active !== false)) { slideError.textContent = 'Selecione um membro ativo ou deixe o campo vazio.'; $('sChampionUser').focus(); return; }
@@ -6883,7 +6919,7 @@ startupDone = true;
     if (editingId) heroSlides = heroSlides.map(s => s.id === editingId ? { ...s, ...data } : s);
     else heroSlides.push({ id: uid(), visible: true, ...data });
     try { await saveSlides(); } catch(_) { heroSlides = prev; slideError.textContent = 'Não foi possível salvar o slide. Verifique a conexão ou tente uma imagem menor.'; return; }
-    if (championSlide && priorSlide.type === 'ranking-champion') {
+    if (championSlide && priorSlide?.type === 'ranking-champion') {
       const users = getUsers();
       if (championUser) users.forEach(u => { u.seasonChampion = u.username === championUser; });
       else if (priorSlide.championUser) users.forEach(u => { if (u.username === priorSlide.championUser) u.seasonChampion = false; });
@@ -7035,8 +7071,9 @@ startupDone = true;
   const fillCard = (root, u, p, own) => {
     const k = n => root.querySelector(`[data-k="${n}"]`), mine = posts.filter(x => x.user === u && isPostScored(x));
     const pts = mine.reduce((s, x) => s + postPoints(x), 0), li = levelInfo(pts);
-    const crown = k('crown'); if (crown) crown.hidden = !getUsers().some(x => x.username === u && x.seasonChampion);
-    const hookCount = Math.max(0, Math.min(999, Number.parseInt(getUsers().find(x => x.username === u)?.goldHooks, 10) || 0));
+    const account = getUsers().find(x => x.username === u);
+    const crown = k('crown'); if (crown) crown.hidden = !(account && (account.seasonChampion || (Array.isArray(account.championshipCrowns) && account.championshipCrowns.length)));
+    const hookCount = Math.max(0, Math.min(999, Number.parseInt(account?.goldHooks, 10) || 0));
     const hooks = k('hooks'); if (hooks) { hooks.innerHTML = hooksHTML(hookCount); hooks.hidden = hookCount === 0; hooks.setAttribute('aria-label', hooksLabel(hookCount)); }
     // na carta aparece o nome de pescador (o nome de usuário do cadastro); o nome completo fica no perfil
     k('name').textContent = String(p.fishingName || '').trim() || displayName(u);
@@ -7068,8 +7105,8 @@ startupDone = true;
   // Mini carta: substitui a foto dos membros nas páginas, com o emblema do nível no canto superior direito
   const miniCard = (u, size) => {
     const p = readProfileOf(u), name = displayName(u), li = levelInfo(userPoints(u)), photo = safeImageSrc(p.photo);
-    const account = getUsers().find(x => x.username === u), crowned = !!(account && account.seasonChampion), hookCount = Math.max(0, Math.min(999, Number.parseInt(account && account.goldHooks, 10) || 0));
-    return `<button type="button" class="mcard ${size || ''}${crowned ? ' has-crown' : ''}" data-card-user="${esc(u)}" aria-label="Ver carta de ${esc(name)}${li.cur ? ', nível ' + li.cur.n + ' ' + li.cur.name : ''}${crowned ? ', campeão da temporada' : ''}">
+    const account = getUsers().find(x => x.username === u), crowned = !!(account && (account.seasonChampion || (Array.isArray(account.championshipCrowns) && account.championshipCrowns.length))), hookCount = Math.max(0, Math.min(999, Number.parseInt(account && account.goldHooks, 10) || 0));
+    return `<button type="button" class="mcard ${size || ''}${crowned ? ' has-crown' : ''}" data-card-user="${esc(u)}" aria-label="Ver carta de ${esc(name)}${li.cur ? ', nível ' + li.cur.n + ' ' + li.cur.name : ''}${crowned ? ', campeão' : ''}">
       <span class="mc-in"><span class="mc-art" ${photo ? `style="background-image:url('${photo}')"` : ''}>${photo ? '' : esc(name.charAt(0).toUpperCase())}</span><i></i><i></i></span>
       ${li.cur ? `<span class="mc-lvl">${emblem(li.cur, 'xs')}</span>` : ''}${crowned ? '<span class="mc-crown" aria-hidden="true"><svg viewBox="0 0 48 42"><path d="M4 10 14 18 23 4l9 14 12-8-5 26H9z"/></svg></span>' : ''}${hookCount ? `<span class="mc-hooks" aria-hidden="true">${hooksHTML(hookCount)}</span>` : ''}</button>`;
   };
@@ -7992,7 +8029,7 @@ startupDone = true;
         }
       }
       // --- campeonatos encerrados nos últimos 120 dias ---
-      const recent = Date.now() - 120 * 864e5, latest = latestChampion();
+      const recent = Date.now() - 120 * 864e5, repairCutoff = Date.now() - 2 * 864e5, latest = latestChampion();
       for (const c of getChamps().filter(c => champStatus(c) === 'ended' && c.settled && c.end >= recent).sort((a, b) => a.end - b.end)) {
         // campeonato com competições: um registro (e +1 insígnia) por título; sem competições: um registro por campeonato, como antes
         const multi = Array.isArray(c.champions);
@@ -8000,13 +8037,34 @@ startupDone = true;
         if (multi && !titles.length) titles.push({ user: null, title: '', claim: c.id });
         let isLatest = latest && latest.id === c.id;
         for (const t of titles) {
-          if (awards.champs[t.claim]) continue;
           const winner = t.user && activeUser(t.user) ? t.user : null;
-          awardsChanged = true;
-          // só o aparelho que conseguir a reserva soma a insígnia (evita prêmio em dobro com o site aberto em dois lugares)
-          if (!(await fb.claimAward('champs', t.claim, { user: winner, name: c.name, title: t.title || '', at: Date.now(), source: 'auto' })) || !winner) continue;
-          addHook(winner);
-          notes.push(`${displayName(winner)} venceu ${t.title ? `"${t.title}" no campeonato` : 'o campeonato'} "${c.name}" e recebeu +1 insígnia.`);
+          const award = { user: winner, name: c.name, title: t.title || '', at: Date.now(), source: 'auto' };
+          if (!winner) {
+            if (!awards.champs[t.claim]) {
+              awardsChanged = true;
+              await fb.claimAward('champs', t.claim, award);
+            }
+            continue;
+          }
+          // A transação vincula a insígnia e a coroa ao título uma única vez, mesmo com dois admins conectados.
+          // Para o campeonato que acabou há até 48 horas, completa também uma concessão antiga que gravou o título
+          // mas não chegou a persistir a insígnia no perfil.
+          const account = activeUser(winner), result = await fb.claimChampionshipAward(
+            t.claim, award, account.uid, c.id, c.end >= repairCutoff
+          );
+          if (result.changed) {
+            awardsChanged = true;
+            const saved = C.users[account.uid], listAccount = users.find(u => u.uid === account.uid);
+            if (saved && listAccount) {
+              if (saved.goldHooks !== undefined) listAccount.goldHooks = saved.goldHooks;
+              if (saved.championshipCrowns !== undefined) listAccount.championshipCrowns = saved.championshipCrowns;
+            }
+          }
+          if (result.claimed || result.repaired) {
+            notes.push(`${displayName(winner)} venceu ${t.title ? `"${t.title}" no campeonato` : 'o campeonato'} "${c.name}" e recebeu +1 insígnia.`);
+          } else if (result.crowned) {
+            notes.push(`${displayName(winner)} recebeu a coroa de campeão do campeonato "${c.name}".`);
+          }
         }
         if (isLatest) {
           const firstUser = (titles.find(t => t.user && activeUser(t.user)) || {}).user || null;
@@ -8034,7 +8092,7 @@ startupDone = true;
   }
 
   /* ===== Campeonatos: Arena Ajing e administração (arquivo campeonatos.js, carregado sob demanda) ===== */
-  const CHAMP_MOD_V = '1';
+  const CHAMP_MOD_V = '2';
   let champMod = null, champModLoading = null;
   const isShown = el => !!el && el.getClientRects().length > 0;
   const openChampRanking = id => { rankChampId = id; showTab('ranking'); rankScope = 'champ'; setRankView('current'); renderRanking(); };
