@@ -520,7 +520,7 @@ export function init(ctx) {
 .cmp-hl{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;margin:12px 0 14px;padding:12px 14px;border-radius:12px;overflow:hidden;
   background:linear-gradient(120deg,color-mix(in srgb,#f2101e 10%,var(--surface)),color-mix(in srgb,#f7c81e 16%,var(--surface)) 45%,color-mix(in srgb,#00b2dc 14%,var(--surface)))}
 .cmp-hl::after{content:"";position:absolute;inset:auto -20% -60% auto;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,#f7c81e 30%,transparent),transparent 70%);pointer-events:none}
-.cmp-hl-card{--hl:.3;width:calc(320px * var(--hl));height:calc(447px * var(--hl));cursor:pointer;animation:cmp-float 4s ease-in-out infinite}
+.cmp-hl-card{--hl:.3;width:calc(320px * var(--hl));height:calc(447px * var(--hl));cursor:pointer}
 .cmp-hl-card .tcard{position:relative;width:320px;max-width:none;margin:0;zoom:var(--hl);transform:rotate(-4deg)}
 .cmp-hl-info{position:relative;z-index:1;display:grid;gap:2px;min-width:0}
 .cmp-hl-tag{justify-self:start;padding:2px 9px;border-radius:999px;background:#f6c445;color:#1c1300;font-size:.72rem;font-weight:800;letter-spacing:.02em}
@@ -552,11 +552,8 @@ export function init(ctx) {
 .cmp-col .cmp-hl-name{font-size:.92rem}
 .cmp-col .cmp-list>li{gap:8px}
 .cmp-col .cmp-thumb{width:36px;height:45px}
-.cmp-hl.is-new{animation:cmp-pop .7s cubic-bezier(.2,.8,.3,1.3)}
+
 .cmp-hl.is-new .cmp-hl-tag{background:linear-gradient(90deg,#f2101e,#f7c81e);color:#fff}
-@keyframes cmp-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-@keyframes cmp-pop{0%{transform:scale(.92);opacity:.3}60%{transform:scale(1.02);opacity:1}100%{transform:none}}
-@media (prefers-reduced-motion:reduce){.cmp-hl-card,.cmp-hl.is-new{animation:none}}
 @media (max-width:720px){.cmp-hl{gap:10px;padding:10px}.cmp-hl-card{--hl:.24}.cmp-hl-photo{width:70px}.cmp-hl-value{font-size:1.25rem}.cmp-hl-name{font-size:.95rem}}
 .cb{display:grid;gap:12px;padding-top:12px;border-top:1px solid var(--ds-line,var(--line))}
 .cb h5{margin:0}
