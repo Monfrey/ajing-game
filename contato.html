@@ -43,7 +43,7 @@
   </main>
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-    import { getFirestore, collection, doc, setDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+    import { getFirestore, collection, doc, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
     const app = initializeApp({
       apiKey: 'AIzaSyDZ0uuHjWiZji2NSe7xEqJstbJ3d_2zP2s',
@@ -63,7 +63,7 @@
       if (document.getElementById('website').value) return;
       const data = {
         fullName: document.getElementById('fullName').value.trim(),
-        email: document.getElementById('email').value.trim(),
+        email: document.getElementById('email').value.trim().toLowerCase(),
         phone: document.getElementById('phone').value.trim(),
         subject: document.getElementById('subject').value.trim(),
         message: document.getElementById('message').value.trim()
@@ -74,7 +74,11 @@
       sendButton.disabled = true; status.className = 'status'; status.textContent = 'Enviando…';
       try {
         const ref = doc(collection(db, 'contactMessages'));
-        await setDoc(ref, { id: ref.id, ...data, created: Date.now(), read: false });
+        const created = Date.now();
+        const batch = writeBatch(db);
+        batch.set(ref, { id: ref.id, ...data, created, read: false });
+        batch.set(doc(db, 'contactRateLimits', data.email), { email: data.email, lastSent: created, messageId: ref.id });
+        await batch.commit();
         sentSuccessfully = true; form.reset(); status.className = 'status success';
         status.textContent = 'Mensagem enviada com sucesso! Voltando para a tela inicial…';
         setTimeout(() => window.location.replace('./index.html'), 2000);
@@ -82,7 +86,7 @@
         console.error('Falha ao enviar contato:', error && error.code);
         status.className = 'status error';
         status.textContent = error && error.code === 'permission-denied'
-          ? 'Não foi possível enviar. As regras do Firestore ainda precisam ser atualizadas.'
+          ? 'Não foi possível enviar. Verifique os campos ou aguarde 10 minutos antes de enviar outra mensagem com este e-mail.'
           : 'Não foi possível enviar agora. Verifique sua conexão e tente novamente.';
       } finally { sendButton.disabled = sentSuccessfully; }
     });
