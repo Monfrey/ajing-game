@@ -29,14 +29,14 @@ export function init(ctx) {
   const albumCard = a => `<article class="gallery-card" data-album-card="${esc(a.id)}">
     <button class="gallery-card-button" type="button" data-open-album="${esc(a.id)}" aria-label="Abrir álbum ${esc(a.title)}">
       ${thumb(a.coverThumb, `Capa do álbum ${a.title}`)}
-      <span class="gallery-card-copy"><b>${esc(a.title || 'Álbum')}</b><small>${albumCount(a)} ${albumCount(a) === 1 ? 'foto' : 'fotos'}${a.description ? ` · ${esc(a.description)}` : ''}</small></span>
+      <span class="gallery-card-copy"><b>${esc(a.title || 'Álbum')}</b><small>${albumCount(a)} ${albumCount(a) === 1 ? 'foto' : 'fotos'}</small></span>
     </button>
-    ${isAdmin() ? `<div class="gallery-card-actions"><button class="btn btn-ghost" type="button" data-add-photos="${esc(a.id)}">Adicionar fotos</button><button class="btn btn-ghost" type="button" data-change-cover="${esc(a.id)}">Trocar capa</button><button class="btn btn-ghost" type="button" data-edit-album="${esc(a.id)}">Editar</button><button class="btn btn-ghost" type="button" data-delete-album="${esc(a.id)}">Excluir</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" multiple data-photo-input="${esc(a.id)}"><input hidden type="file" accept="image/jpeg,image/png,image/webp" data-cover-input="${esc(a.id)}"><form class="gallery-admin-form" data-edit-form="${esc(a.id)}" hidden><div class="field"><label>Título do álbum</label><input name="title" maxlength="80" required value="${esc(a.title || '')}"></div><div class="field"><label>Descrição (opcional)</label><input name="description" maxlength="180" value="${esc(a.description || '')}"></div><div class="gallery-form-actions"><button class="btn btn-primary" type="submit">Salvar alterações</button><button class="btn btn-ghost" type="button" data-cancel-edit="${esc(a.id)}">Cancelar</button></div></form></div>` : ''}
+    ${isAdmin() ? `<div class="gallery-admin-menu"><button class="gallery-admin-menu-toggle" type="button" data-admin-menu-toggle="album-${esc(a.id)}" aria-label="Opções do álbum ${esc(a.title)}" aria-expanded="false" title="Editar álbum">⋯</button><div class="gallery-admin-popover" data-admin-menu="album-${esc(a.id)}" hidden><button type="button" data-add-photos="${esc(a.id)}">Adicionar fotos</button><button type="button" data-change-cover="${esc(a.id)}">Trocar capa</button><button type="button" data-edit-album="${esc(a.id)}">Editar álbum</button><button type="button" class="is-danger" data-delete-album="${esc(a.id)}">Excluir álbum</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" multiple data-photo-input="${esc(a.id)}"><input hidden type="file" accept="image/jpeg,image/png,image/webp" data-cover-input="${esc(a.id)}"><form class="gallery-admin-form" data-edit-form="${esc(a.id)}" hidden><div class="field"><label>Título do álbum</label><input name="title" maxlength="80" required value="${esc(a.title || '')}"></div><div class="field"><label>Descrição (opcional)</label><input name="description" maxlength="180" value="${esc(a.description || '')}"></div><div class="gallery-form-actions"><button class="btn btn-primary" type="submit">Salvar</button><button class="btn btn-ghost" type="button" data-cancel-edit="${esc(a.id)}">Cancelar</button></div></form></div></div>` : ''}
   </article>`;
 
   const renderAlbums = () => {
-    root.innerHTML = `<div class="gallery-toolbar"><p>${albums.length ? `${albums.length}${albumsMore ? '+' : ''} álbum(ns)` : 'Nenhum álbum publicado ainda.'}</p><div class="form-actions"><button class="btn btn-ghost" type="button" data-refresh-albums>Atualizar</button></div></div>
-      ${isAdmin() ? `<form class="gallery-admin-form" id="galleryCreateForm"><div><b>Novo álbum</b><p class="box-desc">Escolha um título, uma capa e, se desejar, já selecione as primeiras fotos.</p></div><div class="field"><label for="galleryAlbumTitle">Título do álbum</label><input id="galleryAlbumTitle" name="title" maxlength="80" required placeholder="Ex.: Encontros de 2026"></div><div class="field"><label for="galleryAlbumDescription">Descrição (opcional)</label><input id="galleryAlbumDescription" name="description" maxlength="180" placeholder="Um resumo deste álbum"></div><div class="field"><label for="galleryAlbumCover">Foto de capa</label><input id="galleryAlbumCover" name="cover" type="file" accept="image/jpeg,image/png,image/webp" required></div><div class="field"><label for="galleryAlbumPhotos">Fotos iniciais (opcional)</label><input id="galleryAlbumPhotos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="hint">As imagens são redimensionadas e compactadas antes do envio.</small></div><div class="gallery-form-actions"><button class="btn btn-primary" type="submit">Criar álbum</button></div></form>` : ''}
+    root.innerHTML = `<div class="gallery-toolbar"><p>${albums.length ? `${albums.length}${albumsMore ? '+' : ''} álbum(ns)` : 'Nenhum álbum publicado ainda.'}</p><div class="form-actions">${isAdmin() ? `<button class="btn btn-primary" type="button" data-toggle-create aria-expanded="false">Cadastrar álbum</button>` : ''}<button class="btn btn-ghost" type="button" data-refresh-albums>Atualizar</button></div></div>
+      ${isAdmin() ? `<form class="gallery-admin-form gallery-create-form" id="galleryCreateForm" hidden><div><b>Novo álbum</b><p class="box-desc">Escolha um título, uma capa e, se desejar, já selecione as primeiras fotos.</p></div><div class="field"><label for="galleryAlbumTitle">Título do álbum</label><input id="galleryAlbumTitle" name="title" maxlength="80" required placeholder="Ex.: Encontros de 2026"></div><div class="field"><label for="galleryAlbumDescription">Descrição (opcional)</label><input id="galleryAlbumDescription" name="description" maxlength="180" placeholder="Um resumo deste álbum"></div><div class="field"><label for="galleryAlbumCover">Foto de capa</label><input id="galleryAlbumCover" name="cover" type="file" accept="image/jpeg,image/png,image/webp" required></div><div class="field"><label for="galleryAlbumPhotos">Fotos iniciais (opcional)</label><input id="galleryAlbumPhotos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="hint">As imagens são redimensionadas e compactadas antes do envio.</small></div><div class="gallery-form-actions"><button class="btn btn-primary" type="submit">Criar álbum</button><button class="btn btn-ghost" type="button" data-close-create>Cancelar</button></div></form>` : ''}
       ${albums.length ? `<div class="gallery-grid">${albums.map(albumCard).join('')}</div>` : `<div class="gallery-empty">${albumsBusy ? 'Carregando álbuns…' : 'Os álbuns da comunidade aparecerão aqui.'}</div>`}
       ${albumsMore ? `<div class="gallery-pagination"><button class="btn btn-ghost" type="button" data-more-albums ${albumsBusy ? 'disabled' : ''}>Carregar mais álbuns</button></div>` : ''}`;
   };
@@ -50,7 +50,7 @@ export function init(ctx) {
       <div class="panel-head"><div><h3>${esc(album.title || 'Álbum')}</h3>${album.description ? `<p>${esc(album.description)}</p>` : ''}</div></div>
       ${isAdmin() ? `<div class="gallery-toolbar"><p>${albumCount(album)} ${albumCount(album) === 1 ? 'foto' : 'fotos'}</p><div class="form-actions"><button class="btn btn-primary" type="button" data-add-active-photos>Adicionar fotos</button><button class="btn btn-ghost" type="button" data-refresh-photos>Atualizar</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" multiple data-active-photo-input></div></div>` : ''}
       <figure class="gallery-viewer" data-gallery-viewer hidden><button class="gallery-viewer-nav" type="button" data-photo-prev aria-label="Foto anterior">‹</button><div class="gallery-viewer-image"><img data-full-photo alt=""></div><button class="gallery-viewer-nav" type="button" data-photo-next aria-label="Próxima foto">›</button><figcaption class="gallery-viewer-caption" data-photo-caption></figcaption></figure>
-      ${page.items.length ? `<div class="gallery-grid">${page.items.map((p, i) => `<article class="gallery-card" data-photo-card="${esc(p.id)}"><button class="gallery-card-button" type="button" data-open-photo="${esc(p.id)}" data-photo-index="${i}" aria-label="Abrir foto ${esc(p.caption || `número ${i + 1}`)}">${thumb(p.thumb, p.caption || `Foto ${i + 1}`)}${p.caption ? `<span class="gallery-card-copy"><span class="gallery-caption">${esc(p.caption)}</span></span>` : ''}</button>${isAdmin() ? `<div class="gallery-card-actions"><button class="btn btn-ghost" type="button" data-delete-photo="${esc(p.id)}">Excluir foto</button></div>` : ''}</article>`).join('')}</div>` : `<div class="gallery-empty">${page.busy ? 'Carregando fotos…' : 'Este álbum ainda não tem fotos.'}</div>`}
+      ${page.items.length ? `<div class="gallery-grid">${page.items.map((p, i) => `<article class="gallery-card" data-photo-card="${esc(p.id)}"><button class="gallery-card-button" type="button" data-open-photo="${esc(p.id)}" data-photo-index="${i}" aria-label="Abrir foto ${esc(p.caption || `número ${i + 1}`)}">${thumb(p.thumb, p.caption || `Foto ${i + 1}`)}${p.caption ? `<span class="gallery-card-copy"><span class="gallery-caption">${esc(p.caption)}</span></span>` : ''}</button>${isAdmin() ? `<div class="gallery-admin-menu"><button class="gallery-admin-menu-toggle" type="button" data-admin-menu-toggle="photo-${esc(p.id)}" aria-label="Opções da foto" aria-expanded="false" title="Editar foto">⋯</button><div class="gallery-admin-popover" data-admin-menu="photo-${esc(p.id)}" hidden><button type="button" class="is-danger" data-delete-photo="${esc(p.id)}">Excluir foto</button></div></div>` : ''}</article>`).join('')}</div>` : `<div class="gallery-empty">${page.busy ? 'Carregando fotos…' : 'Este álbum ainda não tem fotos.'}</div>`}
       ${page.hasMore ? `<div class="gallery-pagination"><button class="btn btn-ghost" type="button" data-more-photos ${page.busy ? 'disabled' : ''}>Carregar mais fotos</button></div>` : ''}`;
   };
 
@@ -165,7 +165,36 @@ export function init(ctx) {
   });
 
   root.addEventListener('click', async event => {
+    if (!event.target.closest('.gallery-admin-menu')) {
+      root.querySelectorAll('[data-admin-menu]').forEach(menu => { menu.hidden = true; });
+      root.querySelectorAll('[data-admin-menu-toggle]').forEach(toggle => toggle.setAttribute('aria-expanded', 'false'));
+    }
     const button = event.target.closest('button'); if (!button) return;
+    const menuKey = button.dataset.adminMenuToggle;
+    if (menuKey) {
+      const popover = root.querySelector(`[data-admin-menu="${CSS.escape(menuKey)}"]`), wasOpen = popover && !popover.hidden;
+      root.querySelectorAll('[data-admin-menu]').forEach(menu => { menu.hidden = true; });
+      root.querySelectorAll('[data-admin-menu-toggle]').forEach(toggle => toggle.setAttribute('aria-expanded', 'false'));
+      if (popover && !wasOpen) { popover.hidden = false; button.setAttribute('aria-expanded', 'true'); }
+      return;
+    }
+    if (!button.closest('.gallery-admin-menu')) {
+      root.querySelectorAll('[data-admin-menu]').forEach(menu => { menu.hidden = true; });
+      root.querySelectorAll('[data-admin-menu-toggle]').forEach(toggle => toggle.setAttribute('aria-expanded', 'false'));
+    }
+    if (button.hasAttribute('data-toggle-create')) {
+      const form = root.querySelector('#galleryCreateForm'); if (!form || !isAdmin()) return;
+      form.hidden = !form.hidden; button.setAttribute('aria-expanded', String(!form.hidden));
+      button.textContent = form.hidden ? 'Cadastrar álbum' : 'Fechar cadastro';
+      if (!form.hidden) form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    if (button.hasAttribute('data-close-create')) {
+      const form = root.querySelector('#galleryCreateForm'), toggle = root.querySelector('[data-toggle-create]');
+      if (form) form.hidden = true;
+      if (toggle) { toggle.setAttribute('aria-expanded', 'false'); toggle.textContent = 'Cadastrar álbum'; }
+      return;
+    }
     if (button.hasAttribute('data-refresh-albums')) { albumsLoaded = false; await loadAlbums(false, true); return; }
     if (button.hasAttribute('data-more-albums')) { await loadAlbums(true); return; }
     if (button.hasAttribute('data-back-albums')) { activeAlbum = null; renderAlbums(); return; }
@@ -193,6 +222,11 @@ export function init(ctx) {
       try { await fb.galleryDB.deletePhoto(activeAlbum.id, id); activeAlbum.photoCount = Math.max(0, albumCount(activeAlbum) - 1); photoPages.delete(activeAlbum.id); fullCache.delete(`${activeAlbum.id}/${id}`); await loadPhotos(activeAlbum.id, false, true); await loadAlbums(false, true); toast('Foto excluída.'); }
       catch (_) { toast('Não foi possível excluir a foto.', true); }
     }
+  });
+  document.addEventListener('click', event => {
+    if (root.contains(event.target)) return;
+    root.querySelectorAll('[data-admin-menu]').forEach(menu => { menu.hidden = true; });
+    root.querySelectorAll('[data-admin-menu-toggle]').forEach(toggle => toggle.setAttribute('aria-expanded', 'false'));
   });
   root.addEventListener('keydown', event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

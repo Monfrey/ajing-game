@@ -2016,16 +2016,27 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
 .gallery-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
 .gallery-toolbar p{margin:0;color:var(--muted);font-size:.88rem}
 .gallery-admin-form{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;margin:0 0 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.gallery-admin-form[hidden],.gallery-admin-popover[hidden]{display:none!important}
 .gallery-admin-form .field:first-child,.gallery-admin-form .field:nth-child(2),.gallery-admin-form .gallery-form-actions{grid-column:1/-1}
 .gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
-.gallery-card{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 5px 18px rgba(8,40,55,.06)}
-.gallery-card-button{display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.gallery-card{position:relative;min-width:0;overflow:visible;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 5px 18px rgba(8,40,55,.06)}
+.gallery-card-button{display:block;width:100%;overflow:hidden;padding:0;border:0;border-radius:13px;background:none;color:inherit;text-align:left;cursor:pointer}
 .gallery-card-image{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:var(--surface-2)}
 .gallery-card-copy{display:grid;gap:4px;padding:11px 12px}
 .gallery-card-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gallery-card-copy small,.gallery-caption{color:var(--muted);font-size:.8rem}
-.gallery-card-actions{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 10px}
-.gallery-card-actions .btn{min-height:34px;padding:6px 9px;font-size:.76rem}
+.gallery-admin-menu{position:absolute;top:8px;right:8px;z-index:8}
+.gallery-admin-menu-toggle{display:grid;width:32px;height:32px;place-items:center;padding:0;border:1px solid rgba(255,255,255,.78);border-radius:50%;background:rgba(15,28,36,.55);backdrop-filter:blur(8px);color:#fff;font-size:1.35rem;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.gallery-admin-menu-toggle:hover,.gallery-admin-menu-toggle[aria-expanded="true"]{background:var(--accent);color:var(--accent-ink)}
+.gallery-admin-popover{position:absolute;top:calc(100% + 6px);right:0;z-index:20;display:grid;gap:3px;width:min(245px,calc(100vw - 48px));max-height:min(70vh,480px);overflow:auto;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 12px 30px rgba(8,30,45,.24)}
+.gallery-admin-popover>button{width:100%;min-height:36px;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);text-align:left;font:inherit;font-size:.84rem;cursor:pointer}
+.gallery-admin-popover>button:hover,.gallery-admin-popover>button:focus-visible{background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.gallery-admin-popover>button.is-danger{color:var(--danger)}
+.gallery-admin-popover .gallery-admin-form{grid-template-columns:minmax(0,1fr);gap:8px;margin:4px 0 0;padding:10px;border-radius:9px}
+.gallery-admin-popover .gallery-admin-form .field,.gallery-admin-popover .gallery-admin-form .gallery-form-actions{grid-column:1}
+.gallery-admin-popover .gallery-admin-form .field input{min-width:0}
+.gallery-admin-popover .gallery-form-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.gallery-admin-popover .gallery-form-actions .btn{min-height:34px;padding:6px;font-size:.76rem}
 .gallery-back{margin:0 0 14px}
 .gallery-viewer{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin:0 0 18px;padding:10px;border:1px solid var(--line);border-radius:14px;background:#101820;scroll-margin-top:12px}
 .gallery-viewer[hidden]{display:none}
@@ -4368,7 +4379,7 @@ startupDone = true;
   let galleryModule = null, galleryModuleLoading = null;
   const openCommunityGallery = () => {
     if (!currentUser()) return;
-    galleryModuleLoading ||= import('./galeria.js?v=20261206').then(m => {
+    galleryModuleLoading ||= import('./galeria.js?v=20261206-2').then(m => {
       galleryModule = m.init({ root: $('galleryRoot'), fb, isAdmin, resizeImage, esc, showToast, askConfirm });
       return galleryModule;
     }).catch(err => { galleryModuleLoading = null; console.warn('Galeria:', err); $('galleryRoot').innerHTML = '<p class="gallery-empty">Não foi possível carregar a galeria. Tente novamente.</p>'; throw err; });
