@@ -3869,10 +3869,12 @@ startupDone = true;
   // Espécies iniciais: gravadas uma única vez, no primeiro acesso de um administrador
   // Espécies removidas pela opção "Limpar lista" ficam arquivadas em config/speciesArchive. Ao cadastrar de novo uma
   // espécie com o mesmo nome, ela recebe o código antigo, e as publicações antigas voltam a apontar para ela.
-  const archivedSpeciesId = (name, taken) => {
+  const archivedSpeciesId = (name, taken, sci = '') => {
     const key = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const sciKey = String(sci || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
     const arch = (fb.config('speciesArchive') || {}).list || [];
-    const hit = arch.find(s => String(s.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim() === key);
+    const hit = arch.find(s => String(s.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim() === key
+      || (sciKey && String(s.sci || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim() === sciKey));
     return hit && hit.id && !(taken && taken.has(hit.id)) ? hit.id : null;
   };
   const seedSpecies = () => {
@@ -6270,6 +6272,23 @@ startupDone = true;
   };
   document.querySelectorAll('[data-admin-sec]').forEach(b => b.addEventListener('click', () => showAdminSec(b.dataset.adminSec)));
   const delIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+  // Uma importação/recuperação nunca deixa sem entrada uma espécie ainda referenciada por capturas.
+  const preserveReferencedSpecies = sourceList => {
+    const result = (sourceList || []).map(s => clean(s)), ids = new Set(result.map(s => s.id).filter(Boolean));
+    const archived = (fb.config('speciesArchive') || {}).list || [], candidates = new Map();
+    fb.legacySpecies().filter(s => s && s.id && s.name).forEach(s => candidates.set(s.id, s));
+    archived.filter(s => s && s.id && s.name).forEach(s => candidates.set(s.id, { ...candidates.get(s.id), ...s }));
+    posts.forEach(p => {
+      const id = p && p.speciesId;
+      if (!id || ids.has(id)) return;
+      const saved = candidates.get(id) || {}, rawName = String(saved.name || p.speciesName || '').trim();
+      const name = (rawName || `Espécie recuperada ${String(id).slice(0, 8)}`).slice(0, 60);
+      const rawPoints = Number(saved.points ?? p.points), points = Math.max(1, Math.min(1000, Number.isInteger(rawPoints) ? rawPoints : 1));
+      result.push({ id, name, sci: String(saved.sci || '').slice(0, 80), points, habitat: habitatOk(saved.habitat) ? saved.habitat : 'both' });
+      ids.add(id);
+    });
+    return result;
+  };
   const renderAdmin = () => {
     if (!isAdmin()) return;
     const sp = getSpecies();
@@ -6350,23 +6369,26 @@ startupDone = true;
     btn.disabled = true; $('speciesError').textContent = ''; saved.textContent = 'Buscando cópias anteriores da lista…';
     try {
       await Promise.all([fb.ensure('species'), fb.ensureDeferred()]);
+      if (!fb.hasData('posts')) throw { code: 'unavailable' };
+      await loadPosts();
       const current = getSpecies(), ids = new Set(current.map(s => s.id)), names = new Set(current.map(s => String(s.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()));
       const archived = (fb.config('speciesArchive') || {}).list;
       const candidates = new Map(fb.legacySpecies().filter(s => s && s.id && s.name).map(s => [s.id, s]));
       (Array.isArray(archived) ? archived : []).forEach(s => { if (s && s.id && s.name) candidates.set(s.id, { ...candidates.get(s.id), ...s }); });
-      const restored = [];
+      const referencedIds = new Set(posts.map(p => p && p.speciesId).filter(Boolean)), restored = [];
       candidates.forEach(s => {
         const nameKey = String(s.name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-        if (ids.has(s.id) || names.has(nameKey)) return;
+        if (ids.has(s.id) || (names.has(nameKey) && !referencedIds.has(s.id))) return;
         restored.push({ id: s.id, name: String(s.name).trim(), sci: String(s.sci || ''), points: Math.max(1, Number(s.points) || 1), habitat: habitatOk(s.habitat) ? s.habitat : 'both' });
         ids.add(s.id); names.add(nameKey);
       });
-      if (!restored.length) {
+      const completeList = preserveReferencedSpecies([...current, ...restored]), restoredCount = completeList.length - current.length;
+      if (!restoredCount) {
         saved.textContent = candidates.size ? 'Não há espécies antigas distintas para recuperar. Confira “espécies fora da lista” para juntar nomes duplicados.' : 'Não encontrei cópia anterior no arquivo ou na coleção legada. As capturas foram mantidas; use a planilha para reconstruir a lista.';
         return;
       }
-      await fb.writeQuiet('ajing-species', [...current, ...restored]);
-      saved.textContent = `${restored.length} ${restored.length === 1 ? 'espécie recuperada' : 'espécies recuperadas'} com os códigos originais. As capturas foram mantidas e o ranking recalculado.`;
+      await fb.writeQuiet('ajing-species', completeList);
+      saved.textContent = `${restoredCount} ${restoredCount === 1 ? 'espécie recuperada' : 'espécies recuperadas'} com os códigos originais. As capturas foram mantidas e o ranking recalculado.`;
       renderAll();
     } catch (err) { saved.textContent = ''; $('speciesError').textContent = 'Não foi possível recuperar a lista. ' + fb.errMsg(err); }
     finally { btn.disabled = false; }
@@ -6714,6 +6736,8 @@ startupDone = true;
     if (!isAdmin() || importBusy) return;
     const chosen = importRows.filter(r => importable(r) && r.include); if (!chosen.length) return;
     importBusy = true; renderImport(); $('spImportError').textContent = '';
+    try { await fb.ensureDeferred(); if (!fb.hasData('posts')) throw { code: 'unavailable' }; await loadPosts(); }
+    catch (loadErr) { importBusy = false; renderImport(); $('spImportError').textContent = 'Não foi possível conferir as capturas ligadas às espécies. ' + fb.errMsg(loadErr); return; }
     const list = readJSON('ajing-species', []), ids = new Set(list.map(s => s.id)), changedPoints = new Map();
     let added = 0, updated = 0;
     chosen.forEach(r => {
@@ -6723,17 +6747,18 @@ startupDone = true;
         Object.assign(s, { sci: r.sci || s.sci || '', habitat: r.habitat, points: r.points }); updated++;
       } else {
         if (list.some(s => normKey(s.name) === normKey(r.name))) return; // cadastrada por outra pessoa enquanto a prévia estava aberta
-        let id = archivedSpeciesId(r.name, ids) || uid(); while (ids.has(id)) id = uid(); ids.add(id);
+        let id = archivedSpeciesId(r.name, ids, r.sci) || uid(); while (ids.has(id)) id = uid(); ids.add(id);
         list.push({ id, name: r.name, sci: r.sci, habitat: r.habitat, points: r.points }); added++;
       }
     });
-    try { await fb.writeQuiet('ajing-species', list); }
+    const safeList = preserveReferencedSpecies(list), preserved = safeList.length - list.length;
+    try { await fb.writeQuiet('ajing-species', safeList); }
     catch (e2) { importBusy = false; renderImport(); $('spImportError').textContent = 'Não foi possível salvar a importação. ' + fb.errMsg(e2); return; }
     let postsWarn = '';
     const touched = posts.filter(p => changedPoints.has(p.speciesId)).map(p => ({ ...p, points: changedPoints.get(p.speciesId) }));
     if (touched.length) { try { await Promise.all(touched.map(p => postsDB.put(p))); await loadPosts(); } catch (_) { postsWarn = ' Algumas publicações não puderam ser recalculadas; edite a espécie para tentar de novo.'; } }
     importBusy = false; closeImport(); renderAll(); renderChampion();
-    $('speciesSaved').textContent = `Importação concluída: ${added} ${added === 1 ? 'espécie nova' : 'espécies novas'}${updated ? ` e ${updated} ${updated === 1 ? 'atualizada' : 'atualizadas'}` : ''}.${postsWarn}`;
+    $('speciesSaved').textContent = `Importação concluída: ${added} ${added === 1 ? 'espécie nova' : 'espécies novas'}${updated ? ` e ${updated} ${updated === 1 ? 'atualizada' : 'atualizadas'}` : ''}.${preserved ? ` ${preserved} ${preserved === 1 ? 'espécie ligada' : 'espécies ligadas'} a capturas antigas foram mantidas.` : ''}${postsWarn}`;
   });
   $('spTemplateBtn').addEventListener('click', () => {
     const bin = atob(SPECIES_TEMPLATE_B64), bytes = new Uint8Array(bin.length);
