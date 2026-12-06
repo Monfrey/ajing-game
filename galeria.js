@@ -25,6 +25,9 @@ export function init(ctx) {
   const namedCaption = file => (file.name || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 100);
   const albumCount = a => Math.max(0, Number(a.photoCount) || 0);
   const thumb = (src, alt, cls = '') => `<img class="gallery-card-image ${cls}" src="${esc(src || '')}" alt="${esc(alt || '')}" loading="lazy" decoding="async">`;
+  const plusIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  const refreshIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3"/></svg>';
+  const backIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h12"/></svg>';
 
   const albumCard = a => `<article class="gallery-card" data-album-card="${esc(a.id)}">
     <button class="gallery-card-button" type="button" data-open-album="${esc(a.id)}" aria-label="Abrir álbum ${esc(a.title)}">
@@ -35,7 +38,7 @@ export function init(ctx) {
   </article>`;
 
   const renderAlbums = () => {
-    root.innerHTML = `<div class="gallery-toolbar"><p>${albums.length ? `${albums.length}${albumsMore ? '+' : ''} álbum(ns)` : 'Nenhum álbum publicado ainda.'}</p><div class="form-actions">${isAdmin() ? `<button class="btn btn-primary" type="button" data-toggle-create aria-expanded="false">Cadastrar álbum</button>` : ''}<button class="btn btn-ghost" type="button" data-refresh-albums>Atualizar</button></div></div>
+    root.innerHTML = `<div class="gallery-view-head"><div class="gallery-view-head-copy"><h3>Galeria da comunidade</h3><p>Álbuns e momentos compartilhados pelos membros.</p></div><div class="gallery-head-actions">${isAdmin() ? `<button class="btn btn-primary gallery-head-icon-btn" type="button" data-toggle-create aria-label="Cadastrar álbum" aria-expanded="false">${plusIcon}<span class="gallery-head-btn-label">Cadastrar álbum</span></button>` : ''}<button class="btn btn-ghost gallery-head-icon-btn" type="button" data-refresh-albums aria-label="Atualizar álbuns" title="Atualizar">${refreshIcon}<span class="gallery-head-btn-label">Atualizar</span></button></div></div>
       ${isAdmin() ? `<form class="gallery-admin-form gallery-create-form" id="galleryCreateForm" hidden><div><b>Novo álbum</b><p class="box-desc">Escolha um título, uma capa e, se desejar, já selecione as primeiras fotos.</p></div><div class="field"><label for="galleryAlbumTitle">Título do álbum</label><input id="galleryAlbumTitle" name="title" maxlength="80" required placeholder="Ex.: Encontros de 2026"></div><div class="field"><label for="galleryAlbumDescription">Descrição (opcional)</label><input id="galleryAlbumDescription" name="description" maxlength="180" placeholder="Um resumo deste álbum"></div><div class="field"><label for="galleryAlbumCover">Foto de capa</label><input id="galleryAlbumCover" name="cover" type="file" accept="image/jpeg,image/png,image/webp" required></div><div class="field"><label for="galleryAlbumPhotos">Fotos iniciais (opcional)</label><input id="galleryAlbumPhotos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="hint">As imagens são redimensionadas e compactadas antes do envio.</small></div><div class="gallery-form-actions"><button class="btn btn-primary" type="submit">Criar álbum</button><button class="btn btn-ghost" type="button" data-close-create>Cancelar</button></div></form>` : ''}
       ${albums.length ? `<div class="gallery-grid">${albums.map(albumCard).join('')}</div>` : `<div class="gallery-empty">${albumsBusy ? 'Carregando álbuns…' : 'Os álbuns da comunidade aparecerão aqui.'}</div>`}
       ${albumsMore ? `<div class="gallery-pagination"><button class="btn btn-ghost" type="button" data-more-albums ${albumsBusy ? 'disabled' : ''}>Carregar mais álbuns</button></div>` : ''}`;
@@ -46,9 +49,7 @@ export function init(ctx) {
     const album = activeAlbum;
     if (!album) return renderAlbums();
     const page = photoPages.get(album.id) || { items: [], cursor: null, hasMore: false, busy: false };
-    root.innerHTML = `<button class="btn btn-ghost gallery-back" type="button" data-back-albums>‹ Todos os álbuns</button>
-      <div class="panel-head"><div><h3>${esc(album.title || 'Álbum')}</h3>${album.description ? `<p>${esc(album.description)}</p>` : ''}</div></div>
-      ${isAdmin() ? `<div class="gallery-toolbar"><p>${albumCount(album)} ${albumCount(album) === 1 ? 'foto' : 'fotos'}</p><div class="form-actions"><button class="btn btn-primary" type="button" data-add-active-photos>Adicionar fotos</button><button class="btn btn-ghost" type="button" data-refresh-photos>Atualizar</button><input hidden type="file" accept="image/jpeg,image/png,image/webp" multiple data-active-photo-input></div></div>` : ''}
+    root.innerHTML = `<div class="gallery-view-head"><div class="gallery-view-head-copy"><h3>${esc(album.title || 'Álbum')} <span class="gallery-photo-count">${albumCount(album)} ${albumCount(album) === 1 ? 'foto' : 'fotos'}</span></h3>${album.description ? `<p>${esc(album.description)}</p>` : ''}</div><div class="gallery-head-actions"><button class="btn btn-ghost gallery-head-icon-btn" type="button" data-back-albums aria-label="Voltar aos álbuns" title="Todos os álbuns">${backIcon}<span class="gallery-head-btn-label">Álbuns</span></button>${isAdmin() ? `<button class="btn btn-primary gallery-head-icon-btn" type="button" data-add-active-photos aria-label="Adicionar fotos">${plusIcon}<span class="gallery-head-btn-label">Adicionar fotos</span></button><button class="btn btn-ghost gallery-head-icon-btn" type="button" data-refresh-photos aria-label="Atualizar fotos" title="Atualizar">${refreshIcon}<span class="gallery-head-btn-label">Atualizar</span></button><input hidden type="file" accept="image/jpeg,image/png,image/webp" multiple data-active-photo-input>` : ''}</div></div>
       <figure class="gallery-viewer" data-gallery-viewer hidden><button class="gallery-viewer-nav" type="button" data-photo-prev aria-label="Foto anterior">‹</button><div class="gallery-viewer-image"><img data-full-photo alt=""></div><button class="gallery-viewer-nav" type="button" data-photo-next aria-label="Próxima foto">›</button><figcaption class="gallery-viewer-caption" data-photo-caption></figcaption></figure>
       ${page.items.length ? `<div class="gallery-grid">${page.items.map((p, i) => `<article class="gallery-card" data-photo-card="${esc(p.id)}"><button class="gallery-card-button" type="button" data-open-photo="${esc(p.id)}" data-photo-index="${i}" aria-label="Abrir foto ${esc(p.caption || `número ${i + 1}`)}">${thumb(p.thumb, p.caption || `Foto ${i + 1}`)}${p.caption ? `<span class="gallery-card-copy"><span class="gallery-caption">${esc(p.caption)}</span></span>` : ''}</button>${isAdmin() ? `<div class="gallery-admin-menu"><button class="gallery-admin-menu-toggle" type="button" data-admin-menu-toggle="photo-${esc(p.id)}" aria-label="Opções da foto" aria-expanded="false" title="Editar foto">⋯</button><div class="gallery-admin-popover" data-admin-menu="photo-${esc(p.id)}" hidden><button type="button" class="is-danger" data-delete-photo="${esc(p.id)}">Excluir foto</button></div></div>` : ''}</article>`).join('')}</div>` : `<div class="gallery-empty">${page.busy ? 'Carregando fotos…' : 'Este álbum ainda não tem fotos.'}</div>`}
       ${page.hasMore ? `<div class="gallery-pagination"><button class="btn btn-ghost" type="button" data-more-photos ${page.busy ? 'disabled' : ''}>Carregar mais fotos</button></div>` : ''}`;
@@ -185,14 +186,15 @@ export function init(ctx) {
     if (button.hasAttribute('data-toggle-create')) {
       const form = root.querySelector('#galleryCreateForm'); if (!form || !isAdmin()) return;
       form.hidden = !form.hidden; button.setAttribute('aria-expanded', String(!form.hidden));
-      button.textContent = form.hidden ? 'Cadastrar álbum' : 'Fechar cadastro';
+      const label = button.querySelector('.gallery-head-btn-label'), text = form.hidden ? 'Cadastrar álbum' : 'Fechar cadastro';
+      if (label) label.textContent = text; button.setAttribute('aria-label', text);
       if (!form.hidden) form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       return;
     }
     if (button.hasAttribute('data-close-create')) {
       const form = root.querySelector('#galleryCreateForm'), toggle = root.querySelector('[data-toggle-create]');
       if (form) form.hidden = true;
-      if (toggle) { toggle.setAttribute('aria-expanded', 'false'); toggle.textContent = 'Cadastrar álbum'; }
+      if (toggle) { toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', 'Cadastrar álbum'); const label = toggle.querySelector('.gallery-head-btn-label'); if (label) label.textContent = 'Cadastrar álbum'; }
       return;
     }
     if (button.hasAttribute('data-refresh-albums')) { albumsLoaded = false; await loadAlbums(false, true); return; }
