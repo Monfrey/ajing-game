@@ -1030,8 +1030,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* Administração › Espécies: cadastro compacto, busca e importação */
 .sp-head{align-items:flex-start}
 .sp-head .box-desc{max-width:62ch;margin:0}
-.sp-head .form-actions{flex-wrap:nowrap}
-.sp-head .btn svg,.file-btn svg{flex:none}
+.sp-head .form-actions{flex-wrap:wrap;justify-content:flex-start;gap:8px;min-width:0}
+.sp-head .btn svg{width:16px;height:16px;flex:none}.file-btn svg{flex:none}
 .sp-form-card{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2);padding:12px 14px;margin-bottom:12px}
 .sp-form-card h4{margin:0 0 10px;font-size:.92rem}
 #speciesForm.species-form{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.4fr) minmax(160px,1fr) 90px auto;gap:10px;align-items:end}
@@ -1915,7 +1915,7 @@ html.boot-member #membersPage [data-panel="social"][hidden]{display:block!import
 .sp-orphan-count{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid color-mix(in srgb,#e02424 45%,transparent);border-radius:999px;background:color-mix(in srgb,#e02424 8%,var(--surface));color:#c81e1e;font:inherit;font-size:.84rem;font-weight:700;cursor:pointer}
 .sp-orphan-count[hidden]{display:none}
 .sp-orphan-count{white-space:nowrap;flex:none}
-.members .sp-head .form-actions{flex-wrap:wrap;justify-content:flex-end;row-gap:8px}
+.members .sp-head .form-actions{flex-wrap:wrap;justify-content:flex-start;row-gap:8px}
 
 /* área de membros: o "puxar para atualizar" é do site (evita recarregar a página inteira no Android) */
 body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
