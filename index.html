@@ -845,9 +845,10 @@ select{font:inherit;color:inherit}
 .card-modal .card-modal-box{position:relative;display:grid;justify-items:center;gap:12px}
 .card-modal #cardClose{position:absolute;top:-6px;right:-50px}
 .card-modal .tcard{width:min(320px,calc(100vw - 48px))}
-.card-modal.multi-cards .card-modal-box{width:min(900px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;align-content:start;padding:16px;border-radius:var(--radius);background:var(--surface)}
-.card-modal.multi-cards #cardModalBody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),220px));justify-content:center;gap:16px;width:100%}
-.card-modal.multi-cards .tcard{width:220px;max-width:100%}
+.card-modal.multi-cards .card-modal-box{box-sizing:border-box;width:min(900px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-x:hidden;overflow-y:auto;align-content:start;padding:52px 16px 16px;border-radius:var(--radius);background:var(--surface)}
+.card-modal.multi-cards #cardModalBody{box-sizing:border-box;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),220px));justify-content:center;gap:16px;width:100%;min-width:0;max-width:100%}
+.card-modal.multi-cards .tcard{width:320px;max-width:none;zoom:.6875}
+.card-modal.multi-cards #cardClose{top:10px;right:10px;z-index:2}
 @media (max-width:720px){.card-modal #cardClose{position:static;justify-self:end;order:-1}}
 /* Edição do ranking */
 .edition-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px;margin:-4px 0 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);font-size:.86rem}
