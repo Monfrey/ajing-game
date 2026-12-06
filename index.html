@@ -3455,7 +3455,11 @@ const fb = {
   sendContact: async data => {
     const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789', rnd = crypto.getRandomValues(new Uint8Array(20));
     const id = Array.from(rnd, n => abc[n % abc.length]).join('');
-    await setDoc(fsDoc(fdb, 'contactMessages', id), { id, ...data, created: Date.now(), read: false });
+    const email = String(data.email || '').trim().toLowerCase(), created = Date.now();
+    const batch = writeBatch(fdb);
+    batch.set(fsDoc(fdb, 'contactMessages', id), { id, ...data, email, created, read: false });
+    batch.set(fsDoc(fdb, 'contactRateLimits', email), { email, lastSent: created, messageId: id });
+    await batch.commit();
   },
   authKnown: () => authKnown,
   authEmail: () => (fbAuth.currentUser && fbAuth.currentUser.email) || '',
@@ -4041,10 +4045,10 @@ startupDone = true;
     e.preventDefault();
     const status = $('ctStatus'), btn = $('ctSend');
     if ($('ctWebsite').value) return;
-    const data = { fullName: $('ctName').value.trim(), email: $('ctEmail').value.trim(), phone: $('ctPhone').value.trim(), subject: $('ctSubject').value.trim(), message: $('ctMessage').value.trim() };
+    const data = { fullName: $('ctName').value.trim(), email: $('ctEmail').value.trim().toLowerCase(), phone: $('ctPhone').value.trim(), subject: $('ctSubject').value.trim(), message: $('ctMessage').value.trim() };
     const fail = (msg, el) => { status.className = 'contact-status error'; status.textContent = msg; if (el) el.focus(); };
     if (data.fullName.length < 2) return fail('Informe seu nome completo.', $('ctName'));
-    if (!/^[^ @]+@[^ @]+\.[^ @]+$/.test(data.email)) return fail('Informe um e-mail válido.', $('ctEmail'));
+    if (!/^[^ @/]+@[^ @/]+\.[^ @/]+$/.test(data.email)) return fail('Informe um e-mail válido.', $('ctEmail'));
     if (!/^[0-9+() .-]{8,24}$/.test(data.phone)) return fail('Informe um telefone válido, com DDD.', $('ctPhone'));
     if (!data.subject) return fail('Informe o assunto.', $('ctSubject'));
     if (data.message.length < 10) return fail('A mensagem precisa ter pelo menos 10 caracteres.', $('ctMessage'));
@@ -4053,7 +4057,7 @@ startupDone = true;
       await fb.sendContact(data);
       $('contactForm').reset(); status.className = 'contact-status success'; status.textContent = 'Mensagem enviada com sucesso! A administração vai responder pelo e-mail ou telefone informados.';
     } catch (err) {
-      fail(err && err.code === 'permission-denied' ? 'Não foi possível enviar. Confira os campos e tente novamente.' : 'Não foi possível enviar agora. Verifique sua conexão e tente novamente.');
+      fail(err && err.code === 'permission-denied' ? 'Não foi possível enviar. Verifique os campos ou aguarde 10 minutos antes de enviar outra mensagem com este e-mail.' : 'Não foi possível enviar agora. Verifique sua conexão e tente novamente.');
     } finally { btn.disabled = false; }
   });
   $('showSignup').addEventListener('click', () => { signupSuccess.hidden = true; loginForm.hidden = true; signupForm.hidden = false; $('signupError').textContent = ''; setTimeout(() => softFocus($('signupName')), 0); });
