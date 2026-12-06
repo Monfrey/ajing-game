@@ -2457,7 +2457,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
             <div class="admin-box" data-admin-panel="species" hidden>
               <div class="box-head sp-head">
                 <p class="box-desc">Espécies disponíveis para publicação no Social Fish e a pontuação de cada uma no ranking. Alterar a pontuação recalcula o ranking de todas as publicações daquela espécie.</p>
-                <div class="form-actions"><button class="btn btn-ghost" id="spTemplateBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Planilha modelo</button><button class="btn btn-primary" id="spImportBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Importar planilha</button><button class="btn btn-ghost" id="spExportBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Exportar planilha</button><button class="btn btn-ghost" id="spMergeBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v5a4 4 0 0 0 4 4h4"/><path d="M18 4v5a4 4 0 0 1-4 4"/><path d="M12 13v7M9 17l3 3 3-3"/></svg>Juntar espécies</button><button class="sp-orphan-count" id="spOrphanCount" type="button" hidden></button><button class="btn btn-danger" id="spClearBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Limpar lista</button></div>
+                <div class="form-actions"><button class="btn btn-ghost" id="spTemplateBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Planilha modelo</button><button class="btn btn-primary" id="spImportBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Importar planilha</button><button class="btn btn-ghost" id="spExportBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Exportar planilha</button><button class="btn btn-ghost" id="spRestoreBtn" type="button">Recuperar espécies</button><button class="btn btn-ghost" id="spMergeBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v5a4 4 0 0 0 4 4h4"/><path d="M18 4v5a4 4 0 0 1-4 4"/><path d="M12 13v7M9 17l3 3 3-3"/></svg>Juntar espécies</button><button class="sp-orphan-count" id="spOrphanCount" type="button" hidden></button><button class="btn btn-danger" id="spClearBtn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Limpar lista</button></div>
                 <div class="sp-clear-panel" id="spClearPanel" hidden role="group" aria-labelledby="spClearTitle">
                   <h4 id="spClearTitle">Limpar a lista completa de espécies?</h4>
                   <p>Todas as <b id="spClearCount">0</b> espécies serão removidas do site. As publicações continuam no feed, com o nome e os pontos que tinham.</p>
@@ -3227,7 +3227,7 @@ const fbRead = k => {
   if (k.startsWith(PROFILE)) { const p = C.profiles[k.slice(PROFILE.length)]; return p ? { ...p } : null; }
   return null;
 };
-const fbWriteQuiet = (k, v) => {
+const fbWriteQuiet = (k, v, options = {}) => {
   switch (k) {
     case 'ajing-users': return syncCol('users', (v || []).filter(u => u.uid).map(u => [u.uid, {
       username: u.username, role: u.role === 'admin' ? 'admin' : 'member', active: u.active !== false,
@@ -3236,6 +3236,13 @@ const fbWriteQuiet = (k, v) => {
     case 'ajing-species': {
       // A lista inteira vai num único documento; a coleção antiga fica intocada como cópia de segurança
       const list = (v || []).map(s => clean(s));
+      // Evita que uma tela com estado incompleto apague espécies ainda usadas por publicações.
+      if (!options.allowOrphans) {
+        const nextIds = new Set(list.map(s => s.id));
+        const referencedIds = new Set(Object.values(C.posts || {}).map(p => p.speciesId).filter(Boolean));
+        const missing = [...referencedIds].filter(id => !nextIds.has(id));
+        if (missing.length) throw { code: 'species/in-use', count: missing.length };
+      }
       C.config = { ...C.config, speciesList: { list, updated: Date.now() } };
       return fbIsAdmin() ? setDoc(fsDoc(fdb, 'config', 'speciesList'), C.config.speciesList) : Promise.resolve();
     }
@@ -3261,7 +3268,7 @@ const fbWriteQuiet = (k, v) => {
   }
   return Promise.resolve();
 };
-const fbWrite = (k, v) => fbWriteQuiet(k, v).catch(e => { console.error(e); window.dispatchEvent(new CustomEvent('fb-write-error', { detail: e })); throw e; });
+const fbWrite = (k, v, options) => fbWriteQuiet(k, v, options).catch(e => { console.error(e); window.dispatchEvent(new CustomEvent('fb-write-error', { detail: e })); throw e; });
 
 const setBlob = async (col, id, data) => {
   const next = { ...C[col] };
@@ -3512,6 +3519,8 @@ const fb = {
   postsArrived: () => !!gotData.posts || performance.now() > 12000,
   // Referência direta (sem cópia) da lista de espécies: muda de identidade sempre que a lista é atualizada
   speciesSource: () => speciesFromList() ? C.config.speciesList.list : C.species,
+  // Dados antigos são lidos somente pela ação explícita de recuperação do administrador.
+  legacySpecies: () => Object.entries(C.species).map(([id, s]) => ({ ...clean(s), id: s.id || id })),
   // Formulário público de contato (qualquer visitante pode enviar; só administradores leem)
   sendContact: async data => {
     const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789', rnd = crypto.getRandomValues(new Uint8Array(20));
@@ -3581,6 +3590,7 @@ const fb = {
   speciesReady: () => speciesReady(),
   whenPostsLoaded: ensureDeferred,
   errMsg: e => {
+    if (e && e.code === 'species/in-use') return 'A lista não foi alterada: há espécies ainda ligadas a publicações. Use “Recuperar espécies” para restaurá-las ou confirme uma remoção pela ação própria.';
     if (e && e.code === 'invalid-argument') return `O Firestore rejeitou os dados enviados (${String(e.message || 'invalid-argument').slice(0, 260)}).`;
     return AUTH_MSG[e && e.code] || (e && e.code ? `Erro do servidor (${e.code}).` : 'Não foi possível concluir. Tente de novo.');
   }
@@ -3709,7 +3719,7 @@ startupDone = true;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeImageSrc = value => typeof value === 'string' && value.length <= 800000 && /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/i.test(value) ? value : '';
   const readJSON = (k, d) => { if (fb.isShared(k)) { const v = fb.read(k); return v ?? d; } try { const v = JSON.parse(store.get(k) || 'null'); return v ?? d; } catch(_) { return d; } };
-  const writeJSON = (k, v) => { if (fb.isShared(k)) { fb.write(k, v).catch(() => {}); return true; } return store.set(k, JSON.stringify(v)); };
+  const writeJSON = (k, v, options) => { if (fb.isShared(k)) { fb.write(k, v, options).catch(() => {}); return true; } return store.set(k, JSON.stringify(v)); };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   // Usuários: login pelo Firebase Authentication; perfil de acesso na coleção users
@@ -5373,14 +5383,22 @@ startupDone = true;
     renderRankAwardForm(); renderChampion(); renderAll();
   });
 
+  const assignRankPositions = (rows, key) => {
+    const other = key === 'points' ? 'count' : 'points';
+    let pos = 0;
+    rows.forEach((r, i) => {
+      if (i === 0 || r[key] !== rows[i - 1][key] || r[other] !== rows[i - 1][other]) pos = i + 1;
+      r.pos = pos;
+    });
+    return rows;
+  };
   const rankRows = (key, list = champPosts(activeChamp())) => {
     const by = {};
     list.forEach(p => { if (!isPostScored(p)) return; const r = by[p.user] || (by[p.user] = { user: p.user, count: 0, points: 0 }); r.count++; r.points += postPoints(p); });
     const other = key === 'points' ? 'count' : 'points';
     const rows = Object.values(by).sort((a, b) => b[key] - a[key] || b[other] - a[other] || displayName(a.user).localeCompare(displayName(b.user), 'pt-BR'));
-    // posições compartilhadas em caso de empate no critério principal
-    let pos = 0; rows.forEach((r, i) => { if (i === 0 || r[key] !== rows[i - 1][key]) pos = i + 1; r.pos = pos; });
-    return rows;
+    // A posição acompanha os dois critérios publicados; só compartilha quando ambos empatam.
+    return assignRankPositions(rows, key);
   };
   const readRankChampionHistory = () => readJSON('ajing-rank-champion-history', []);
   const rankPeriodKey = p => `${p.mode || rankAwardConfig.period}:${p.start}:${p.end}`;
@@ -5471,7 +5489,7 @@ startupDone = true;
       c.registrations.forEach(user => { if (!seen.has(user)) rows.push({ user, count: 0, points: 0 }); });
       const other = key === 'points' ? 'count' : 'points';
       rows.sort((a, b) => b[key] - a[key] || b[other] - a[other] || displayName(a.user).localeCompare(displayName(b.user), 'pt-BR'));
-      let pos = 0; rows.forEach((r, i) => { if (i === 0 || r[key] !== rows[i - 1][key]) pos = i + 1; r.pos = pos; });
+      assignRankPositions(rows, key);
     }
     return rows;
   };
@@ -6172,6 +6190,34 @@ startupDone = true;
     } catch (_) { $('speciesError').textContent = 'Não foi possível gerar a planilha. Verifique a conexão e tente de novo.'; return false; }
   };
   $('spExportBtn').addEventListener('click', () => { $('speciesError').textContent = ''; exportSpecies(); });
+  // Recupera espécies sem sobrescrever a lista atual: usa o arquivo histórico e a coleção legada preservada.
+  $('spRestoreBtn').addEventListener('click', async e => {
+    if (!isAdmin()) return;
+    const btn = e.currentTarget, saved = $('speciesSaved');
+    btn.disabled = true; $('speciesError').textContent = ''; saved.textContent = 'Buscando cópias anteriores da lista…';
+    try {
+      await Promise.all([fb.ensure('species'), fb.ensureDeferred()]);
+      const current = getSpecies(), ids = new Set(current.map(s => s.id)), names = new Set(current.map(s => String(s.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()));
+      const archived = (fb.config('speciesArchive') || {}).list;
+      const candidates = new Map(fb.legacySpecies().filter(s => s && s.id && s.name).map(s => [s.id, s]));
+      (Array.isArray(archived) ? archived : []).forEach(s => { if (s && s.id && s.name) candidates.set(s.id, { ...candidates.get(s.id), ...s }); });
+      const restored = [];
+      candidates.forEach(s => {
+        const nameKey = String(s.name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+        if (ids.has(s.id) || names.has(nameKey)) return;
+        restored.push({ id: s.id, name: String(s.name).trim(), sci: String(s.sci || ''), points: Math.max(1, Number(s.points) || 1), habitat: habitatOk(s.habitat) ? s.habitat : 'both' });
+        ids.add(s.id); names.add(nameKey);
+      });
+      if (!restored.length) {
+        saved.textContent = candidates.size ? 'Não há espécies antigas distintas para recuperar. Confira “espécies fora da lista” para juntar nomes duplicados.' : 'Não encontrei cópia anterior no arquivo ou na coleção legada. As capturas foram mantidas; use a planilha para reconstruir a lista.';
+        return;
+      }
+      await fb.writeQuiet('ajing-species', [...current, ...restored]);
+      saved.textContent = `${restored.length} ${restored.length === 1 ? 'espécie recuperada' : 'espécies recuperadas'} com os códigos originais. As capturas foram mantidas e o ranking recalculado.`;
+      renderAll();
+    } catch (err) { saved.textContent = ''; $('speciesError').textContent = 'Não foi possível recuperar a lista. ' + fb.errMsg(err); }
+    finally { btn.disabled = false; }
+  });
   // Limpar a lista completa (com confirmação digitada)
   $('spClearBtn').addEventListener('click', () => {
     if (!isAdmin()) return;
@@ -6193,7 +6239,7 @@ startupDone = true;
       current.forEach(s => keep.set(s.id, { id: s.id, name: s.name, sci: s.sci || '', habitat: s.habitat || '', points: s.points }));
       await fb.setConfig('speciesArchive', { list: [...keep.values()], clearedAt: Date.now() });
       await fb.setConfig('meta', { ...(fb.config('meta') || {}), speciesSeeded: true });
-      await fb.writeQuiet('ajing-species', []);
+      await fb.writeQuiet('ajing-species', [], { allowOrphans: true });
       $('spClearPanel').hidden = true; $('speciesError').textContent = '';
       $('speciesSaved').textContent = `Lista limpa: ${fmtNum(current.length)} ${current.length === 1 ? 'espécie removida' : 'espécies removidas'}. Importe uma planilha ou cadastre as espécies novamente.`;
       renderAll();
@@ -6219,7 +6265,7 @@ startupDone = true;
     const s = getSpecies().find(x => x.id === b.dataset.delSpecies); if (!s) return;
     const used = posts.filter(p => p.speciesId === s.id).length;
     if (!(await askConfirm(`Remover "${s.name}" da lista?` + (used ? `\nAs ${used} publicações existentes continuam mostrando o nome.` : ''), { danger: true, confirmText: 'Remover' }))) return;
-    writeJSON('ajing-species', readJSON('ajing-species', []).filter(x => x.id !== s.id));
+    writeJSON('ajing-species', readJSON('ajing-species', []).filter(x => x.id !== s.id), { allowOrphans: true });
     if (editingSpeciesId === s.id) closeSpeciesEdit();
     removeSpeciesPhoto(s.id).finally(renderAll);
   });
@@ -6346,7 +6392,7 @@ startupDone = true;
         await fb.saveProfile(u, profileFields({ ...old, portfolioPosts: choices }));
       }
       // 3) a origem sai da lista (se estiver nela)
-      if (getSpecies().some(s => s.id === from)) { writeJSON('ajing-species', readJSON('ajing-species', []).filter(x => x.id !== from)); removeSpeciesPhoto(from); }
+      if (getSpecies().some(s => s.id === from)) { writeJSON('ajing-species', readJSON('ajing-species', []).filter(x => x.id !== from), { allowOrphans: true }); removeSpeciesPhoto(from); }
       await loadPosts(); renderAll(); closeMerge();
       showToast(`<div><b>Espécies unidas</b><small>${esc(nPub(moving.length))} de ${esc(fromName)} agora são ${esc(target.name)}.</small></div>`);
     } catch (e2) { err.textContent = 'Não foi possível concluir. ' + fb.errMsg(e2); }
