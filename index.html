@@ -2868,6 +2868,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
           <div class="field"><label for="signupPass">Senha</label><input id="signupPass" name="new-password" type="password" minlength="6" autocomplete="new-password" required placeholder="Mínimo de 6 caracteres"><span class="hint">Use pelo menos 6 caracteres.</span></div>
         </fieldset>
         <label class="signup-terms"><input type="checkbox" id="signupTerms"><span>Li e aceito o <button class="link-btn" id="openTerms" type="button">regulamento da comunidade</button></span></label>
+        <label class="signup-terms"><input type="checkbox" id="signupAdult" required><span>Declaro que tenho 18 anos ou mais.</span></label>
         <div class="form-error" id="signupError" role="alert"></div>
         <div class="signup-actions"><button class="link-btn" id="backToLogin" type="button">Voltar para entrar</button><button class="btn btn-primary" id="signupSubmit" type="submit">Enviar solicitação</button></div>
       </form>
@@ -3397,13 +3398,13 @@ const fb = {
   },
   memberApplication: async uid => { const s = await getDoc(fsDoc(fdb, 'memberApplications', uid)); return s.exists() ? s.data() : null; },
   approveMemberApplication: async (uid, application) => {
-    const { username, email, fullName, city, state, cpf, phone, sex, maritalStatus, fishingFrequency, modalities } = application;
+    const { username, email, fullName, city, state, cpf, phone, sex, maritalStatus, fishingFrequency, modalities, adultDeclarationAcceptedAt } = application;
     const profile = { name: fullName || username, fishingName: username, location: [city, state].filter(Boolean).join(' - '), bio: '', photo: '', social: {} };
     const batch = writeBatch(fdb), sent = Date.now();
     batch.set(fsDoc(fdb, 'users', uid), { username, role: 'member', active: true, seasonChampion: false, goldHooks: 0 });
     batch.set(fsDoc(fdb, 'private', uid), { email });
     batch.set(fsDoc(fdb, 'profiles', username), profile);
-    batch.set(fsDoc(fdb, 'privateProfiles', uid), { cpf: cpf || '', phone: phone || '', sex: sex || '', maritalStatus: maritalStatus || '', fishingFrequency: fishingFrequency || '', modalities: Array.isArray(modalities) ? modalities : [] });
+    batch.set(fsDoc(fdb, 'privateProfiles', uid), { cpf: cpf || '', phone: phone || '', sex: sex || '', maritalStatus: maritalStatus || '', fishingFrequency: fishingFrequency || '', modalities: Array.isArray(modalities) ? modalities : [], ...(Number.isInteger(adultDeclarationAcceptedAt) ? { adultDeclarationAcceptedAt } : {}) });
     batch.delete(fsDoc(fdb, 'memberApplications', uid));
     batch.set(fsDoc(fdb, 'mail', `${uid}_approved_${sent}`), { to: email, message: { subject: 'Cadastro aprovado — Ajing Game', text: `Olá, ${username}! Seu cadastro foi aprovado. Você já pode acessar a área de membros do Ajing Game com o e-mail e a senha informados no cadastro.` } });
     await batch.commit();
@@ -3443,7 +3444,7 @@ const fb = {
   syncPartners: entries => syncCol('partners', entries, fbIsAdmin()),
   getEmail: async uid => { const s = await getDoc(fsDoc(fdb, 'private', uid)); return s.exists() ? s.data().email || '' : ''; },
   getPrivateProfile: async uid => { const s = await getDoc(fsDoc(fdb, 'privateProfiles', uid)); return s.exists() ? s.data() : {}; },
-  setPrivateProfile: (uid, data) => setDoc(fsDoc(fdb, 'privateProfiles', uid), clean(data)),
+  setPrivateProfile: (uid, data) => setDoc(fsDoc(fdb, 'privateProfiles', uid), clean(data), { merge: true }),
   deletePrivate: uid => deleteDoc(fsDoc(fdb, 'private', uid)),
   postsLoaded: () => deferredLoaded,
   hasData: name => !!gotData[name],
@@ -4102,12 +4103,14 @@ startupDone = true;
     if (!FREQ_OPTS[fishingFrequency]) { err.textContent = 'Selecione com que frequência você pesca.'; $('signupFrequency').focus(); return; }
     if (!modalities.length) { err.textContent = 'Marque pelo menos uma modalidade de pesca.'; document.querySelector('input[name="signupMod"]').focus(); return; }
     if (!$('signupTerms').checked) { err.textContent = 'Para enviar, leia e aceite o regulamento da comunidade.'; $('signupTerms').focus(); return; }
+    if (!$('signupAdult').checked) { err.textContent = 'Para solicitar acesso, declare que tem 18 anos ou mais.'; $('signupAdult').focus(); return; }
+    const signupAcceptedAt = Date.now();
     const btn = $('signupSubmit'); btn.disabled = true;
     let uid = null;
     try {
       if (getUsers().some(u => norm(u.username) === norm(name))) { err.textContent = 'Esse nome já está em uso. Escolha outro.'; $('signupName').focus(); return; }
       uid = await fb.registerAccount(email, pass);
-      await fb.submitMemberApplication(uid, { username: name, fullName, city, state, cpf, phone, email, sex, maritalStatus, fishingFrequency, modalities, termsAcceptedAt: Date.now() });
+      await fb.submitMemberApplication(uid, { username: name, fullName, city, state, cpf, phone, email, sex, maritalStatus, fishingFrequency, modalities, termsAcceptedAt: signupAcceptedAt, adultDeclarationAcceptedAt: signupAcceptedAt });
       await fb.signOut(); signupForm.reset(); setSignupSuccess(true);
     } catch (signupErr) {
       if (uid) { try { await fb.signOut(); } catch (_) {} }
