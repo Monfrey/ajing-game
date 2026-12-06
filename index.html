@@ -2950,7 +2950,7 @@ const MEMBER_COLS = ['banners', 'eventRequests', 'speciesRequests', 'requestPhot
 const LAZY_COLS = ['postAudits', 'contactMessages', 'contactUnread'];
 const C = {}; [...PUBLIC_COLS, ...MEMBER_COLS, ...LAZY_COLS].forEach(n => { C[n] = {}; }); C.memberApplications = {};
 C.postAudits = {}; C.memberMessages = {};
-const fbHooks = { refresh: null };
+const fbHooks = { refresh: null, notifications: null };
 const clean = x => JSON.parse(JSON.stringify(x ?? null));
 // Horário real de chegada da publicação ao servidor (createdAt, gravado pelo próprio Firebase): é ele que vale
 // para o prazo dos campeonatos, e não o relógio do aparelho. Na memória vira serverAt (milissegundos); o valor
@@ -3012,6 +3012,7 @@ const ensureCol = (name, ref = fsCol(fdb, name)) => {
   return entry.ready;
 };
 let deferredReady = Promise.resolve(), deferredStarted = false, deferredLoaded = false;
+let deferredScheduleHandle = null, deferredScheduleIdle = false;
 const ensureDeferred = () => {
   if (deferredLoaded || deferredStarted) return deferredReady;
   deferredStarted = true;
@@ -3021,11 +3022,23 @@ const ensureDeferred = () => {
   });
   return deferredReady;
 };
+const scheduleDeferred = () => {
+  if (deferredLoaded || deferredStarted || deferredScheduleHandle !== null) return;
+  const start = () => { deferredScheduleHandle = null; ensureDeferred(); };
+  deferredScheduleIdle = 'requestIdleCallback' in window;
+  deferredScheduleHandle = deferredScheduleIdle ? requestIdleCallback(start, { timeout: 3500 }) : setTimeout(start, 900);
+};
+const cancelDeferredSchedule = () => {
+  if (deferredScheduleHandle === null) return;
+  if (deferredScheduleIdle && 'cancelIdleCallback' in window) cancelIdleCallback(deferredScheduleHandle);
+  else clearTimeout(deferredScheduleHandle);
+  deferredScheduleHandle = null;
+};
 const dropCol = name => {
   const e = lazy[name];
   if (e) { delete lazy[name]; e.ready.then(() => e.unsub && e.unsub()); }
   C[name] = {};
-  if (DEFERRED_COLS.includes(name)) { deferredLoaded = false; deferredStarted = false; deferredReady = Promise.resolve(); }
+  if (DEFERRED_COLS.includes(name)) { cancelDeferredSchedule(); deferredLoaded = false; deferredStarted = false; deferredReady = Promise.resolve(); }
 };
 const speciesFromList = () => C.config.speciesList && Array.isArray(C.config.speciesList.list);
 const speciesReady = () => speciesFromList() || !!(lazy.species && lazy.species.loaded);
@@ -3044,11 +3057,13 @@ let memberGen = 0;
 const attachMember = async on => {
   memberGen++; memberUnsubs.forEach(u => u()); memberUnsubs = [];
   if (!on) {
+    attachNotificationListeners(false);
     MEMBER_COLS.forEach(n => dropCol(n));
     ['memberMessages', 'memberApplications', 'postAudits', 'contactMessages', 'contactUnread'].forEach(dropCol);
     C.memberMessages = {}; C.memberApplications = {};
     return;
   }
+  attachNotificationListeners(true);
   // As caixas pessoais são lidas quando abertas; filas e fotos só são lidas nas telas que precisam delas.
   const refs = [];
   const gen = ++memberGen;
@@ -3069,6 +3084,40 @@ const ensureAdminRequests = () => fbIsAdmin()
 const ensureAdminMessages = () => fbIsAdmin()
   ? ensureCol('contactMessages')
   : Promise.resolve();
+
+// Notificações usam consultas pequenas com apenas os itens pendentes/não lidos.
+// Assim os selos aparecem na abertura sem baixar fotos ou o histórico inteiro da administração.
+let notificationUnsubs = [], notificationGeneration = 0;
+let notificationCounts = { memberUnread: null, adminPosts: null, adminSpecies: null, adminMembers: null, adminContact: null };
+const publishNotificationCounts = () => { if (fbHooks.notifications) fbHooks.notifications({ ...notificationCounts }); };
+const stopNotificationListeners = () => { notificationGeneration++; notificationUnsubs.forEach(unsub => unsub()); notificationUnsubs = []; };
+const watchNotificationCount = (key, ref, generation) => {
+  const unsub = onSnapshot(ref, { includeMetadataChanges: true }, snap => {
+    if (generation !== notificationGeneration) return;
+    notificationCounts[key] = snap.size;
+    publishNotificationCounts();
+  }, err => {
+    if (generation !== notificationGeneration) return;
+    console.warn('Firestore: notificação', key, err && err.code);
+  });
+  notificationUnsubs.push(unsub);
+};
+const attachNotificationListeners = on => {
+  stopNotificationListeners();
+  notificationCounts = { memberUnread: null, adminPosts: null, adminSpecies: null, adminMembers: null, adminContact: null };
+  publishNotificationCounts();
+  if (!on) return;
+  const generation = notificationGeneration, user = fbUser();
+  if (!user) return;
+  if (fbIsAdmin()) {
+    watchNotificationCount('adminPosts', query(fsCol(fdb, 'posts'), where('status', '==', 'pending')), generation);
+    watchNotificationCount('adminSpecies', query(fsCol(fdb, 'speciesRequests'), where('status', '==', 'pending')), generation);
+    watchNotificationCount('adminMembers', query(fsCol(fdb, 'memberApplications'), where('status', '==', 'pending')), generation);
+    watchNotificationCount('adminContact', query(fsCol(fdb, 'contactMessages'), where('read', '==', false)), generation);
+  } else if (user.username) {
+    watchNotificationCount('memberUnread', query(fsCol(fdb, 'memberMessages', user.username, 'messages'), where('read', '==', false)), generation);
+  }
+};
 
 // Grava uma coleção inteira a partir de uma lista: cria/atualiza o que mudou e apaga o que saiu
 const syncCol = (name, entries, remote = true) => {
@@ -3453,9 +3502,12 @@ const fb = {
   ensure: name => ensureCol(name),
   ensureOwn: (name, field, value) => ensureOwnCol(name, field, value),
   ensureDeferred,
+  scheduleDeferred,
   ensureMemberMessages,
   ensureAdminRequests,
   ensureAdminMessages,
+  notificationCounts: () => ({ ...notificationCounts }),
+  setNotificationHandler: fn => { fbHooks.notifications = fn; if (fn) fn({ ...notificationCounts }); },
   loaded: name => !!(lazy[name] && lazy[name].loaded),
   speciesReady: () => speciesReady(),
   whenPostsLoaded: ensureDeferred,
@@ -4118,9 +4170,8 @@ startupDone = true;
   const showTab = name => {
     if (name === 'admin' && !isAdmin()) name = 'social';
     if (name === 'members') requestAnimationFrame(() => { try { fitMemberCards(); } catch (_) {} });
-    if (name === 'admin' && isAdmin() && (store.get('ajing-admin-sec', true) || 'carousel') === 'requests') fb.ensure('postAudits');
-    if (name === 'social' && currentUser()) fb.ensureDeferred();
-    if (name === 'admin' && isAdmin()) fb.ensureDeferred();
+    if (name === 'admin' && isAdmin() && (store.get('ajing-admin-sec', true) || 'carousel') === 'requests') { fb.ensureDeferred(); fb.ensure('postAudits'); }
+    if (name === 'social' && currentUser()) fb.scheduleDeferred();
     if (name === 'events' && currentUser()) {
       Promise.all([fb.ensure('banners'), isAdmin() ? fb.ensure('eventRequests') : fb.ensureOwn('eventRequests', 'user', currentUser())])
         .then(() => { if (currentTabName() === 'events') renderEvents(); }).catch(() => {});
@@ -4633,12 +4684,28 @@ startupDone = true;
     }
   };
   const mediaObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) { mediaObserver.unobserve(e.target); loadMediaImg(e.target); } }), { rootMargin: '600px 0px' }) : null;
-  const hydrateMedia = root => (root || document).querySelectorAll('img[data-post-media]:not([data-media-loaded])').forEach(img => {
-    if ((img.dataset.mediaSize === 'full' && !img.closest('.pv-item:not(.pv-first)')) || !mediaObserver) loadMediaImg(img); else mediaObserver.observe(img);
-  });
+  const hydrateMedia = root => {
+    if (!root) return;
+    const images = [];
+    if (root.nodeType === 1 && root.matches('img[data-post-media]:not([data-media-loaded])')) images.push(root);
+    if (root.querySelectorAll) root.querySelectorAll('img[data-post-media]:not([data-media-loaded])').forEach(img => images.push(img));
+    images.forEach(img => {
+      if ((img.dataset.mediaSize === 'full' && !img.closest('.pv-item:not(.pv-first)')) || !mediaObserver) loadMediaImg(img); else mediaObserver.observe(img);
+    });
+  };
   let hydrateQueued = false;
-  new MutationObserver(() => { if (hydrateQueued) return; hydrateQueued = true; requestAnimationFrame(() => { hydrateQueued = false; hydrateMedia(document); }); })
-    .observe(document.body, { childList: true, subtree: true });
+  const hydrateRoots = new Set();
+  new MutationObserver(records => {
+    records.forEach(record => record.addedNodes.forEach(node => {
+      if (node.nodeType !== 1) return;
+      if ([...hydrateRoots].some(root => root === node || root.contains(node))) return;
+      hydrateRoots.forEach(root => { if (node.contains(root)) hydrateRoots.delete(root); });
+      hydrateRoots.add(node);
+    }));
+    if (!hydrateRoots.size || hydrateQueued) return;
+    hydrateQueued = true;
+    requestAnimationFrame(() => { hydrateQueued = false; const roots = [...hydrateRoots]; hydrateRoots.clear(); roots.forEach(hydrateMedia); });
+  }).observe(document.body, { childList: true, subtree: true });
   // Miniatura do feed a partir da foto completa (formato 4:5, 480 px de largura)
   const makeThumb = src => new Promise((resolve, reject) => {
     const img = new Image();
@@ -5956,10 +6023,11 @@ startupDone = true;
     document.querySelectorAll('[data-admin-panel]').forEach(p => p.hidden = p.dataset.adminPanel !== sec);
     store.set('ajing-admin-sec', sec, true);
     if (sec === 'requests' && isAdmin() && !membersPage.hidden) {
+      fb.ensureDeferred();
       fb.ensure('postAudits');
       fb.ensureAdminRequests().then(() => { if (requestsStale) renderRequests(); }).catch(() => {});
     }
-    if (sec === 'award') renderAward();
+    if (sec === 'award') { if (isAdmin() && !membersPage.hidden) fb.ensureDeferred(); renderAward(); }
   };
   document.querySelectorAll('[data-admin-sec]').forEach(b => b.addEventListener('click', () => showAdminSec(b.dataset.adminSec)));
   const delIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
@@ -7264,14 +7332,37 @@ startupDone = true;
     $('myCapturesEmpty').hidden = mine.length > 0;
   };
   const renderMemberMessages = () => {
-    const messages = fb.memberMessagesDB.all(), unreadMember = messages.filter(m => !m.read && m.type !== 'contact').length;
-    const unread = unreadMember + (isAdmin() ? Object.keys(C.contactUnread || {}).length : 0);
+    const messages = fb.memberMessagesDB.all(), counts = fb.notificationCounts();
+    const unreadMember = Number.isFinite(counts.memberUnread) ? counts.memberUnread : messages.filter(m => !m.read && m.type !== 'contact').length;
+    const unreadContact = isAdmin() ? (Number.isFinite(counts.adminContact) ? counts.adminContact : Object.keys(C.contactUnread || {}).length) : 0;
+    const unread = unreadMember + unreadContact;
     $('cntMyMessages').textContent = unread || '';
     const tabBadge = $('cntProfileTab'); tabBadge.textContent = unread > 9 ? '9+' : String(unread); tabBadge.hidden = !unread;
     tabBadge.setAttribute('aria-label', `${unread} ${unread === 1 ? 'mensagem não lida' : 'mensagens não lidas'}`);
     $('memberMessagesList').innerHTML = messages.length ? messages.map(m => m.type === 'contact'
       ? `<li class="member-message ${m.read ? '' : 'unread'}"><span class="grow"><b>Contato pelo site · ${esc(m.subject)}</b><small>${fmtShort(m.created)} · ${esc(m.fullName)} · ${esc(m.email)}${m.phone ? ' · ' + esc(m.phone) : ''}</small><span>${esc(m.message)}</span></span><button class="icon-btn msg-del" type="button" data-msg-del="${esc(m.id)}" data-msg-type="${m.type === 'contact' ? 'contact' : 'member'}" aria-label="Excluir mensagem" title="Excluir mensagem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></li>`
       : `<li class="member-message ${m.read ? '' : 'unread'}"><span class="grow"><b>Publicação recusada · ${esc(m.speciesName || 'Captura')}</b><small>${fmtShort(m.created)} · Avaliada por ${esc(m.reviewer === 'auto' ? 'Sistema' : displayName(m.reviewer || ''))}</small><span>${esc(m.reason)}</span></span><button class="icon-btn msg-del" type="button" data-msg-del="${esc(m.id)}" data-msg-type="${m.type === 'contact' ? 'contact' : 'member'}" aria-label="Excluir mensagem" title="Excluir mensagem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></li>`).join('') : '<li class="empty-row">Você ainda não tem mensagens.</li>';
+  };
+  const updateNotificationBadges = () => {
+    const counts = fb.notificationCounts();
+    const unreadFallback = fb.memberMessagesDB.all().filter(m => !m.read && m.type !== 'contact').length;
+    const unreadMember = Number.isFinite(counts.memberUnread) ? counts.memberUnread : unreadFallback;
+    const unreadContact = isAdmin() ? (Number.isFinite(counts.adminContact) ? counts.adminContact : Object.keys(C.contactUnread || {}).length) : 0;
+    const unread = unreadMember + unreadContact;
+    $('cntMyMessages').textContent = unread || '';
+    const tabBadge = $('cntProfileTab'); tabBadge.textContent = unread > 9 ? '9+' : String(unread); tabBadge.hidden = !unread;
+    tabBadge.setAttribute('aria-label', `${unread} ${unread === 1 ? 'mensagem não lida' : 'mensagens não lidas'}`);
+    if (!isAdmin()) return;
+    const ready = ['adminPosts', 'adminSpecies', 'adminMembers'].every(key => Number.isFinite(counts[key]));
+    if (!ready) return;
+    const pendingEvents = getChamps().reduce((total, c) => total + (Array.isArray(c.registrationRequests) ? c.registrationRequests.length : 0), 0);
+    const total = counts.adminPosts + counts.adminSpecies + counts.adminMembers + pendingEvents;
+    const badge = $('adminBadge'); badge.hidden = !total; badge.textContent = total || '';
+    const reqCount = $('cntReq'); reqCount.textContent = total || ''; reqCount.classList.toggle('alert', total > 0);
+    $('cntReqPosts').textContent = counts.adminPosts || '';
+    $('cntReqSpecies').textContent = counts.adminSpecies || '';
+    $('cntReqMembers').textContent = counts.adminMembers || '';
+    $('cntReqEvents').textContent = pendingEvents || '';
   };
   $('memberMessagesList').addEventListener('click', async e => {
     const button = e.target.closest('[data-msg-del]'); if (!button) return;
@@ -7541,7 +7632,10 @@ startupDone = true;
     const allMemberApplications = isAdmin() ? Object.entries(fb.memberApplications()).map(([uid, app]) => ({ ...app, uid })) : [];
     const memberApplications = allMemberApplications.filter(app => app.status === 'pending').sort((a, b) => (a.created || 0) - (b.created || 0));
     const rejectedMemberApplications = allMemberApplications.filter(app => app.status === 'rejected').sort((a, b) => (b.reviewed || 0) - (a.reviewed || 0));
-    const pendingTotal = pending.length + eventRequests.length + pendingPosts.length + memberApplications.length;
+    const noticeCounts = fb.notificationCounts(), noticeCountsReady = ['adminPosts', 'adminSpecies', 'adminMembers'].every(key => Number.isFinite(noticeCounts[key]));
+    const pendingTotal = noticeCountsReady
+      ? noticeCounts.adminPosts + noticeCounts.adminSpecies + noticeCounts.adminMembers + eventRequests.length
+      : pending.length + eventRequests.length + pendingPosts.length + memberApplications.length;
     [['cntReqPosts', pendingPosts.length], ['cntReqEvents', eventRequests.length], ['cntReqSpecies', pending.length], ['cntReqMembers', memberApplications.length]].forEach(([id, n]) => { const el = $(id); el.textContent = n || ''; el.classList.toggle('alert', n > 0); });
     const badge = $('adminBadge'); badge.hidden = !isAdmin() || !pendingTotal; badge.textContent = pendingTotal;
     const cnt = $('cntReq'); cnt.textContent = pendingTotal || ''; cnt.classList.toggle('alert', pendingTotal > 0);
@@ -8231,7 +8325,7 @@ startupDone = true;
       if (currentUser()) {
         store.set('ajing-session-hint', '1'); rememberSession();
         $('membersBtnLabel').textContent = 'Minha área'; $('membersBtn').setAttribute('aria-label', 'Minha área');
-        if (membersPage.hidden && !document.querySelector('.modal.open') && window.scrollY < 80) { await loadPosts(); renderAll(); showMembers('social'); }
+        if (membersPage.hidden && !document.querySelector('.modal.open') && window.scrollY < 80) { renderAll(); showMembers('social'); }
         document.documentElement.classList.remove('boot-member', 'boot-admin');
       }
     }
@@ -8298,6 +8392,7 @@ startupDone = true;
     refreshTimer = setTimeout(() => { lastRefreshAt = Date.now(); doRefresh(); }, delay);
   };
   fb.hooks.refresh = name => { refreshCollections.add(name || '*'); scheduleRefresh(); };
+  fb.setNotificationHandler(updateNotificationBadges);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRefresh(); });
   let writeErrAt = 0;
   window.addEventListener('fb-write-error', e => {
