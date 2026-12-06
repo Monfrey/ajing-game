@@ -6874,11 +6874,11 @@ startupDone = true;
     if (e.key === 'ArrowLeft') { goSlide(car.idx - 1); restartAuto(); }
     if (e.key === 'ArrowRight') { goSlide(car.idx + 1); restartAuto(); }
   });
-  let touchX = null;
-  carEl.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+  let touchX = null, touchInChampionScroller = false;
+  carEl.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; touchInChampionScroller = e.target instanceof Element && !!e.target.closest('.champ-multi, .champs-row'); }, { passive: true });
   carEl.addEventListener('touchend', e => {
     if (touchX === null) return; const dx = e.changedTouches[0].clientX - touchX; touchX = null;
-    if (Math.abs(dx) > 50) { goSlide(car.idx + (dx < 0 ? 1 : -1)); restartAuto(); }
+    if (touchInChampionScroller) { touchInChampionScroller = false; return; } if (Math.abs(dx) > 50) { goSlide(car.idx + (dx < 0 ? 1 : -1)); restartAuto(); }
   });
   $('heroSlides').addEventListener('click', e => {
     if (e.target.closest('[data-open-members]')) { currentUser() ? showMembers() : openLogin(); return; }
