@@ -1031,7 +1031,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sp-head{align-items:flex-start}
 .sp-head .box-desc{max-width:62ch;margin:0}
 .sp-head .form-actions{flex-wrap:wrap;justify-content:flex-start;gap:8px;min-width:0}
-.sp-head .btn svg{width:16px;height:16px;flex:none}.file-btn svg{flex:none}
+.sp-head .btn svg{width:16px;height:16px;flex:none}
+.file-btn svg{flex:none}
 .sp-form-card{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2);padding:12px 14px;margin-bottom:12px}
 .sp-form-card h4{margin:0 0 10px;font-size:.92rem}
 #speciesForm.species-form{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.4fr) minmax(160px,1fr) 90px auto;gap:10px;align-items:end}
@@ -1327,7 +1328,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .regulation-text blockquote ol{margin-bottom:0}
 /* Abas da área de membros por largura de tela:
    1680+ barra horizontal completa · 1440–1679 sem o nome do usuário · abaixo de 1440 grade com todas as abas visíveis */
-@media (min-width:1440px) and (max-width:1679px){ .m-name{display:none} }
+@media (min-width:1440px) and (max-width:1679px){ .m-name{display:inline} }
 @media (max-width:1439px){
   /* Abas da área de membros: grade com todas visíveis (sem rolagem lateral escondida) e usuário em linha própria */
   .m-bar{position:static}
@@ -1969,24 +1970,26 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
 .m-tabs-top,.m-tabs-bottom{display:contents}
 @media(min-width:721px) and (max-width:1439px){
   .m-tabs-top,.m-tabs-bottom{display:grid;gap:4px;overflow:visible;align-self:stretch;padding:4px 0}
-  .m-tabs-top{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .m-tabs-top:has([data-tab="admin"]:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .m-tabs-top{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .m-tabs-top:has([data-tab="admin"]:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
   .m-tabs-bottom{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media(min-width:1440px){
+  .m-user{order:9;margin-left:auto}
   .m-tabs-bottom [data-tab="social"]{order:1}
   .m-tabs-bottom [data-tab="ranking"]{order:2}
   .m-tabs-top [data-tab="members"]{order:3}
   .m-tabs-top [data-tab="species"]{order:4}
-  .m-tabs-bottom [data-tab="events"]{order:5}
-  .m-tabs-bottom [data-tab="profile"]{order:6}
-  .m-tabs-top [data-tab="admin"]{order:7}
+  .m-tabs-top [data-tab="gallery"]{order:5}
+  .m-tabs-bottom [data-tab="events"]{order:6}
+  .m-tabs-bottom [data-tab="profile"]{order:7}
+  .m-tabs-top [data-tab="admin"]{order:8}
 }
 @media(max-width:720px){
   .m-bar{position:static}
   .m-bar-in{display:block;padding:4px 0 5px}
-  .m-tabs-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:2px 0}
-  .m-tabs-top:has([data-tab="admin"]:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .m-tabs-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:2px 0}
+  .m-tabs-top:has([data-tab="admin"]:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
   .m-tabs-top button{display:flex;min-width:0;min-height:42px;flex-direction:column;justify-content:center;gap:3px;padding:4px 2px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:.68rem;line-height:1.1;white-space:nowrap;box-shadow:none}
   .m-tabs-top button[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
   .m-tabs-top svg{width:18px;height:18px}
@@ -2007,6 +2010,32 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
   .fab{bottom:calc(78px + env(safe-area-inset-bottom,0px))}
   .fab-search{bottom:calc(78px + 52px + 12px + env(safe-area-inset-bottom,0px))}
 }
+
+/* Galeria comunitária: miniaturas compactas; arquivos originais só são lidos ao abrir uma foto. */
+.gallery-loading{color:var(--muted);padding:18px 0}
+.gallery-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
+.gallery-toolbar p{margin:0;color:var(--muted);font-size:.88rem}
+.gallery-admin-form{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;margin:0 0 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.gallery-admin-form .field:first-child,.gallery-admin-form .field:nth-child(2),.gallery-admin-form .gallery-form-actions{grid-column:1/-1}
+.gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.gallery-card{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 5px 18px rgba(8,40,55,.06)}
+.gallery-card-button{display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.gallery-card-image{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:var(--surface-2)}
+.gallery-card-copy{display:grid;gap:4px;padding:11px 12px}
+.gallery-card-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gallery-card-copy small,.gallery-caption{color:var(--muted);font-size:.8rem}
+.gallery-card-actions{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 10px}
+.gallery-card-actions .btn{min-height:34px;padding:6px 9px;font-size:.76rem}
+.gallery-back{margin:0 0 14px}
+.gallery-viewer{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin:0 0 18px;padding:10px;border:1px solid var(--line);border-radius:14px;background:#101820;scroll-margin-top:12px}
+.gallery-viewer[hidden]{display:none}
+.gallery-viewer-image{display:grid;min-height:180px;max-height:min(66vh,720px);place-items:center;overflow:hidden}
+.gallery-viewer-image img{display:block;max-width:100%;max-height:min(66vh,720px);object-fit:contain}
+.gallery-viewer-nav{width:40px;height:44px;border:1px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(255,255,255,.12);color:white;font-size:1.5rem;cursor:pointer}
+.gallery-viewer-caption{grid-column:1/-1;margin:0;color:white;text-align:center;font-size:.88rem}
+.gallery-pagination{display:flex;justify-content:center;margin:18px 0}
+.gallery-empty{padding:28px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);text-align:center}
+@media(max-width:640px){.gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gallery-admin-form{grid-template-columns:minmax(0,1fr);padding:12px}.gallery-admin-form .field{grid-column:1/-1}.gallery-toolbar{align-items:flex-start;flex-direction:column}.gallery-viewer{grid-template-columns:34px minmax(0,1fr) 34px;gap:4px;padding:6px}.gallery-viewer-nav{width:32px;height:40px}.gallery-viewer-image,.gallery-viewer-image img{max-height:55vh}}
 
 </style>
 <script>
@@ -2278,6 +2307,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
       <nav class="m-tabs m-tabs-top" role="tablist" aria-label="Mais seções da área de membros">
         <button type="button" role="tab" data-tab="members" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 2-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.5 3 5"/></svg>Membros</button>
         <button type="button" role="tab" data-tab="species" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-4v8z"/></svg>Espécies</button>
+        <button type="button" role="tab" data-tab="gallery" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Galeria</button>
         <button type="button" role="tab" data-tab="admin" aria-selected="false" class="admin-only" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg>Administração<span class="tab-badge" id="adminBadge" hidden></span></button>
       </nav>
       <nav class="m-tabs m-tabs-bottom" role="tablist" aria-label="Navegação principal da área de membros">
@@ -2345,6 +2375,10 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
             <p class="box-desc">Espécies enviadas por você. Elas só aparecem na lista e na hora de publicar depois de aprovadas por um administrador.</p>
             <div class="species-grid" id="spPendingGrid"></div>
           </div>
+        </section>
+        <section class="panel" role="tabpanel" data-panel="gallery" hidden>
+          <div class="panel-head"><div><h3>Galeria da comunidade</h3><p>Álbuns e momentos compartilhados pelos membros.</p></div></div>
+          <div id="galleryRoot"><p class="gallery-loading">A galeria será carregada quando esta aba for aberta.</p></div>
         </section>
         <section class="panel" role="tabpanel" data-panel="events" hidden>
           <div class="panel-head"><div><h3>Arena Ajing</h3><p>Campeonatos e ações da comunidade.</p></div></div>
@@ -2954,7 +2988,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, updatePassword, setPersistence, inMemoryPersistence } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection as fsCol, doc as fsDoc, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, writeBatch, arrayUnion, arrayRemove, runTransaction, deleteField, getDocFromCache, query, where, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection as fsCol, doc as fsDoc, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, getDocs, writeBatch, arrayUnion, arrayRemove, runTransaction, deleteField, getDocFromCache, getDocsFromCache, query, where, orderBy, limit, startAfter, increment, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 /* =====================================================================
    CONFIGURAÇÃO DO FIREBASE
@@ -3207,6 +3241,7 @@ const syncCol = (name, entries, remote = true) => {
 
 const SHARED_KEYS = ['ajing-users', 'ajing-species', 'ajing-championships', 'ajing-species-requests', 'ajing-rank-champion-history', 'ajing-ranking-award-config', 'ajing-level-config', 'ajing-auto-awards'];
 const PROFILE = 'ajing-profile:';
+let speciesWriteQueue = Promise.resolve();
 const fbRead = k => {
   switch (k) {
     case 'ajing-users': return Object.entries(C.users).map(([uid, u]) => ({ ...clean(u), uid }));
@@ -3243,8 +3278,16 @@ const fbWriteQuiet = (k, v, options = {}) => {
         const missing = [...referencedIds].filter(id => !nextIds.has(id));
         if (missing.length) throw { code: 'species/in-use', count: missing.length };
       }
-      C.config = { ...C.config, speciesList: { list, updated: Date.now() } };
-      return fbIsAdmin() ? setDoc(fsDoc(fdb, 'config', 'speciesList'), C.config.speciesList) : Promise.resolve();
+      if (!fbIsAdmin()) return Promise.resolve();
+      // Mantém edições rápidas na ordem em que foram feitas e não anuncia sucesso antes do servidor.
+      const previousConfig = C.config, nextSpeciesList = { list, updated: Date.now() };
+      C.config = { ...C.config, speciesList: nextSpeciesList };
+      const write = speciesWriteQueue.catch(() => {}).then(() => setDoc(fsDoc(fdb, 'config', 'speciesList'), nextSpeciesList));
+      speciesWriteQueue = write;
+      return write.then(() => { if (fbHooks.refresh) fbHooks.refresh('species'); }).catch(err => {
+        if (C.config.speciesList === nextSpeciesList) C.config = previousConfig;
+        throw err;
+      });
     }
     case 'ajing-championships': return Promise.all([
       syncCol('championships', (v || []).map(c => { const { registrationRequests, ...rest } = c; return [c.id, rest]; }), fbIsAdmin()),
@@ -3368,6 +3411,84 @@ const postsDB = {
     await batch.commit();
   }
 };
+// Galeria: álbuns e miniaturas em documentos pequenos; o arquivo completo só é lido ao abrir uma foto.
+// Consultas paginadas ficam fora dos listeners globais, então a área inicial do site não lê a galeria.
+const galleryCacheFresh = key => { try { return Date.now() - Number(localStorage.getItem(key) || 0) < 180000; } catch (_) { return false; } };
+const galleryMarkFresh = key => { try { localStorage.setItem(key, String(Date.now())); } catch (_) {} };
+const galleryQuery = async (ref, pageSize, cursor, cacheKey, force) => {
+  const parts = [ref, orderBy('created', 'desc')];
+  if (cursor) parts.push(startAfter(cursor));
+  parts.push(limit(pageSize));
+  const q = query(...parts);
+  if (!cursor && !force && galleryCacheFresh(cacheKey)) {
+    try { return await getDocsFromCache(q); } catch (_) {}
+  }
+  const snap = await getDocs(q);
+  if (!cursor) galleryMarkFresh(cacheKey);
+  return snap;
+};
+const galleryDB = {
+  listAlbums: async (pageSize = 24, cursor = null, force = false) => {
+    const snap = await galleryQuery(fsCol(fdb, 'galleryAlbums'), pageSize, cursor, 'ajing-gallery-albums-sync', force);
+    return { items: snap.docs.map(d => ({ ...d.data(), id: d.id })), cursor: snap.docs.at(-1) || null, hasMore: snap.size === pageSize };
+  },
+  listPhotos: async (albumId, pageSize = 24, cursor = null, force = false) => {
+    const key = `ajing-gallery-photos-sync:${albumId}`;
+    const snap = await galleryQuery(fsCol(fdb, 'galleryAlbums', albumId, 'photos'), pageSize, cursor, key, force);
+    return { items: snap.docs.map(d => ({ ...d.data(), id: d.id })), cursor: snap.docs.at(-1) || null, hasMore: snap.size === pageSize };
+  },
+  fullPhoto: async (albumId, photoId) => {
+    const ref = fsDoc(fdb, 'galleryAlbums', albumId, 'photoFiles', photoId);
+    let snap = null;
+    try { snap = await getDocFromCache(ref); if (!snap.exists()) snap = null; } catch (_) { snap = null; }
+    if (!snap) snap = await getDoc(ref);
+    return snap.exists() ? String(snap.data().data || '') : '';
+  },
+  createAlbum: async album => {
+    if (!fbIsAdmin()) throw { code: 'permission-denied' };
+    await setDoc(fsDoc(fdb, 'galleryAlbums', album.id), clean(album));
+  },
+  updateAlbum: async (id, patch) => {
+    if (!fbIsAdmin()) throw { code: 'permission-denied' };
+    await updateDoc(fsDoc(fdb, 'galleryAlbums', id), clean(patch));
+  },
+  addPhotos: async (albumId, photos) => {
+    if (!fbIsAdmin()) throw { code: 'permission-denied' };
+    for (let offset = 0; offset < photos.length; offset += 200) {
+      const chunk = photos.slice(offset, offset + 200), batch = writeBatch(fdb);
+      for (const photo of chunk) {
+        const meta = fsDoc(fdb, 'galleryAlbums', albumId, 'photos', photo.id), file = fsDoc(fdb, 'galleryAlbums', albumId, 'photoFiles', photo.id);
+        batch.set(meta, { id: photo.id, caption: photo.caption || '', thumb: photo.thumb, created: photo.created });
+        batch.set(file, { data: photo.full, created: photo.created });
+      }
+      batch.update(fsDoc(fdb, 'galleryAlbums', albumId), { photoCount: increment(chunk.length), updated: Date.now() });
+      await batch.commit();
+    }
+    return photos.length;
+  },
+  deletePhoto: async (albumId, photoId) => {
+    if (!fbIsAdmin()) throw { code: 'permission-denied' };
+    const batch = writeBatch(fdb);
+    batch.delete(fsDoc(fdb, 'galleryAlbums', albumId, 'photos', photoId));
+    batch.delete(fsDoc(fdb, 'galleryAlbums', albumId, 'photoFiles', photoId));
+    batch.update(fsDoc(fdb, 'galleryAlbums', albumId), { photoCount: increment(-1), updated: Date.now() });
+    await batch.commit();
+  },
+  deleteAlbum: async albumId => {
+    if (!fbIsAdmin()) throw { code: 'permission-denied' };
+    const photosRef = fsCol(fdb, 'galleryAlbums', albumId, 'photos');
+    while (true) {
+      // Até 240 itens por lote (2 exclusões por foto = no máximo 480 operações).
+      const snap = await getDocs(query(photosRef, limit(240)));
+      if (!snap.size) break;
+      const batch = writeBatch(fdb);
+      snap.docs.forEach(d => { batch.delete(d.ref); batch.delete(fsDoc(fdb, 'galleryAlbums', albumId, 'photoFiles', d.id)); });
+      await batch.commit();
+      if (snap.size < 240) break;
+    }
+    await deleteDoc(fsDoc(fdb, 'galleryAlbums', albumId));
+  }
+};
 const memberMessagesDB = {
   all: () => [
     ...Object.entries(C.memberMessages).map(([id, m]) => ({ id, ...m })),
@@ -3413,7 +3534,7 @@ const fb = {
   hooks: fbHooks,
   isShared: k => SHARED_KEYS.includes(k) || k.startsWith(PROFILE),
   read: fbRead, write: fbWrite, writeQuiet: fbWriteQuiet,
-  postsDB, kvDB, setBlob, memberMessagesDB,
+  postsDB, kvDB, setBlob, memberMessagesDB, galleryDB,
   createSpeciesRequest,
   user: fbUser, authUid: () => authUid,
   memberApplications: () => clean(C.memberApplications || {}),
@@ -4244,6 +4365,15 @@ startupDone = true;
   // Toda tela aberta pelo usuário começa no topo (sem rolagem animada)
   const toTop = () => { try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (_) { window.scrollTo(0, 0); } };
   const currentTabName = () => store.get('ajing-member-tab', true) || 'social';
+  let galleryModule = null, galleryModuleLoading = null;
+  const openCommunityGallery = () => {
+    if (!currentUser()) return;
+    galleryModuleLoading ||= import('./galeria.js?v=20261206').then(m => {
+      galleryModule = m.init({ root: $('galleryRoot'), fb, isAdmin, resizeImage, esc, showToast, askConfirm });
+      return galleryModule;
+    }).catch(err => { galleryModuleLoading = null; console.warn('Galeria:', err); $('galleryRoot').innerHTML = '<p class="gallery-empty">Não foi possível carregar a galeria. Tente novamente.</p>'; throw err; });
+    galleryModuleLoading.then(m => m.open()).catch(() => {});
+  };
   // Voltar: só o gesto/botão nativo do aparelho (o site não tem gesto próprio).
 
   // Papel (administrador/membro) e nome da última sessão: a base da abertura já mostra seu nome e a aba Administração
@@ -4262,6 +4392,7 @@ startupDone = true;
       Promise.all([fb.ensure('requestPhotos'), isAdmin() ? fb.ensure('speciesRequests') : fb.ensureOwn('speciesRequests', 'user', currentUser())])
         .then(() => loadReqPhotos().then(renderRequests)).catch(() => {});
     }
+    if (name === 'gallery' && currentUser()) openCommunityGallery();
     if (name === 'admin' && isAdmin() && (store.get('ajing-admin-sec', true) || 'carousel') === 'requests') {
       fb.ensureAdminRequests().then(renderRequests).catch(() => {});
     }
@@ -6164,15 +6295,22 @@ startupDone = true;
     if (list.some(s => s.id !== editingSpeciesId && s.name.toLowerCase() === name.toLowerCase())) { err.textContent = 'Essa espécie já está cadastrada.'; return; }
     if (editingSpeciesId) {
       const species = list.find(s => s.id === editingSpeciesId); if (!species) { closeSpeciesEdit(); return; }
-      Object.assign(species, { name, sci, points, habitat }); writeJSON('ajing-species', list);
-      const changedPosts = posts.filter(p => p.speciesId === species.id).map(p => ({ ...p, speciesName: name, points }));
-      try { await Promise.all(changedPosts.map(p => postsDB.put(p))); await loadPosts(); }
-      catch(_) { err.textContent = 'A espécie foi atualizada, mas algumas publicações não puderam ser sincronizadas.'; }
-      closeSpeciesEdit(); softFocus($('spName')); renderAll(); return;
+      const oldPoints = species.points, nextList = list.map(item => item.id === species.id ? { ...item, name, sci, points, habitat } : item);
+      const submit = $('speciesSubmit'); submit.disabled = true; err.textContent = ''; $('speciesSaved').textContent = 'Salvando espécie…';
+      try { await fb.writeQuiet('ajing-species', nextList); }
+      catch (saveErr) { $('speciesSaved').textContent = ''; err.textContent = 'Não foi possível salvar a espécie. ' + fb.errMsg(saveErr); submit.disabled = false; return; }
+      const changedPosts = posts.filter(p => p.speciesId === species.id && (p.speciesName !== name || (oldPoints !== points && p.points !== points))).map(p => ({ ...p, speciesName: name, points }));
+      let postWarning = '';
+      try { if (changedPosts.length) { await Promise.all(changedPosts.map(p => postsDB.put(p))); await loadPosts(); } }
+      catch(_) { postWarning = ' A espécie foi salva, mas algumas publicações não puderam ser sincronizadas.'; }
+      submit.disabled = false; closeSpeciesEdit(); softFocus($('spName')); renderAll();
+      $('speciesSaved').textContent = `Espécie atualizada.${postWarning}`; return;
     }
     const id = archivedSpeciesId(name, new Set(list.map(s => s.id))) || uid();
-    list.push({ id, name, sci, points, habitat }); writeJSON('ajing-species', list);
-    err.textContent = ''; e.target.reset(); softFocus($('spName')); renderAll();
+    const submit = $('speciesSubmit'); submit.disabled = true; err.textContent = ''; $('speciesSaved').textContent = 'Salvando espécie…';
+    try { await fb.writeQuiet('ajing-species', [...list, { id, name, sci, points, habitat }]); }
+    catch (saveErr) { $('speciesSaved').textContent = ''; err.textContent = 'Não foi possível salvar a espécie. ' + fb.errMsg(saveErr); submit.disabled = false; return; }
+    submit.disabled = false; err.textContent = ''; $('speciesSaved').textContent = 'Espécie adicionada.'; e.target.reset(); softFocus($('spName')); renderAll();
   });
   // Exportar a lista em planilha (mesmo formato da importação)
   const HABITAT_LABEL = { salt: 'Água Salgada', fresh: 'Água Doce', both: 'Ambos' };
@@ -6246,12 +6384,17 @@ startupDone = true;
     } catch (e2) { err.textContent = 'Não foi possível limpar a lista. ' + fb.errMsg(e2); }
     finally { btn.disabled = false; }
   });
-  $('speciesAdminList').addEventListener('change', e => { if (!isAdmin()) return;
+  $('speciesAdminList').addEventListener('change', async e => { if (!isAdmin()) return;
     const inp = e.target.closest('[data-points]'); if (!inp) return;
     const v = Number(inp.value), err = $('speciesError');
     const list = readJSON('ajing-species', []), s = list.find(x => x.id === inp.dataset.points); if (!s) return;
     if (!Number.isInteger(v) || v < 1 || v > 1000) { err.textContent = 'A pontuação precisa ser um número inteiro de 1 a 1000.'; inp.value = s.points; return; }
-    s.points = v; writeJSON('ajing-species', list); err.textContent = ''; renderAll();
+    if (v === s.points) return;
+    const nextList = list.map(item => item.id === s.id ? { ...item, points: v } : item), previous = s.points;
+    inp.disabled = true; err.textContent = ''; $('speciesSaved').textContent = 'Salvando pontuação…';
+    try { await fb.writeQuiet('ajing-species', nextList); err.textContent = ''; $('speciesSaved').textContent = 'Pontuação atualizada.'; renderAll(); }
+    catch (saveErr) { if (inp.isConnected) inp.value = previous; $('speciesSaved').textContent = ''; err.textContent = 'Não foi possível salvar a pontuação. ' + fb.errMsg(saveErr); }
+    finally { if (inp.isConnected) inp.disabled = false; }
   });
   $('speciesAdminList').addEventListener('click', async e => { if (!isAdmin()) return;
     const edit = e.target.closest('[data-edit-species]');
