@@ -668,7 +668,11 @@ export function init(ctx) {
         ${open && !joined && !pending ? `<button class="btn btn-primary" type="button" data-enroll="${esc(c.id)}">${decision && decision.status === 'rejected' ? 'Solicitar novamente' : 'Solicitar inscrição'}</button>` : ''}</div></article>`;
     });
     const past = list.filter(c => champStatus(c) === 'ended');
-    if (past.length) html += `<h4 class="req-title">Campeonatos encerrados</h4><ul class="admin-list req-list">${past.map(c => `<li><span class="grow"><b>${esc(c.name)}</b><small>${champRange(c)}${champSummary(c)}</small></span>${canAccessEvent(c) ? `<button class="btn btn-ghost" type="button" data-open-event="${esc(c.id)}">Ver evento</button>` : '<span class="muted">Acesso restrito a inscritos</span>'}${c.champion ? `<button class="btn btn-ghost" type="button" data-card-user="${esc(c.champion.user)}">Ver carta</button>` : ''}</li>`).join('')}</ul>`;
+    if (past.length) html += `<h4 class="req-title">Campeonatos encerrados</h4><ul class="admin-list req-list">${past.map(c => {
+      const winners = Array.isArray(c.champions) ? c.champions : c.champion ? [c.champion] : [];
+      const users = [...new Set(winners.map(w => w && w.user).filter(Boolean))];
+      return `<li><span class="grow"><b>${esc(c.name)}</b><small>${champRange(c)}${champSummary(c)}</small></span>${canAccessEvent(c) ? `<button class="btn btn-ghost" type="button" data-open-event="${esc(c.id)}">Ver evento</button>` : '<span class="muted">Acesso restrito a inscritos</span>'}${users.length ? `<button class="btn btn-ghost" type="button" data-champion-cards="${esc(JSON.stringify(users))}">${users.length > 1 ? 'Ver cartas' : 'Ver carta'}</button>` : ''}</li>`;
+    }).join('')}</ul>`;
     $('eventsBody').innerHTML = eventSeasonLinkHTML() + (html || '<div class="empty"><h4>Nenhum evento no momento</h4><p>Quando a administração abrir um campeonato, ele aparece aqui com as datas e o ranking.</p></div>');
     $('eventsBody').querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.goto)));
   };

@@ -845,6 +845,9 @@ select{font:inherit;color:inherit}
 .card-modal .card-modal-box{position:relative;display:grid;justify-items:center;gap:12px}
 .card-modal #cardClose{position:absolute;top:-6px;right:-50px}
 .card-modal .tcard{width:min(320px,calc(100vw - 48px))}
+.card-modal.multi-cards .card-modal-box{width:min(1120px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;align-content:start;padding:16px;border-radius:var(--radius);background:var(--surface)}
+.card-modal.multi-cards #cardModalBody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),320px));justify-content:center;gap:24px;width:100%}
+.card-modal.multi-cards .tcard{width:320px;max-width:100%}
 @media (max-width:720px){.card-modal #cardClose{position:static;justify-self:end;order:-1}}
 /* Edição do ranking */
 .edition-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px;margin:-4px 0 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);font-size:.86rem}
@@ -6875,11 +6878,16 @@ startupDone = true;
     if (e.key === 'ArrowRight') { goSlide(car.idx + 1); restartAuto(); }
   });
   let touchX = null, touchInChampionScroller = false;
-  carEl.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; touchInChampionScroller = e.target instanceof Element && !!e.target.closest('.champ-multi, .champs-row'); }, { passive: true });
+  carEl.addEventListener('touchstart', e => {
+    touchX = e.touches[0].clientX;
+    touchInChampionScroller = e.target instanceof Element && !!e.target.closest('.champ-multi, .champs-row');
+  }, { passive: true });
   carEl.addEventListener('touchend', e => {
     if (touchX === null) return; const dx = e.changedTouches[0].clientX - touchX; touchX = null;
-    if (touchInChampionScroller) { touchInChampionScroller = false; return; } if (Math.abs(dx) > 50) { goSlide(car.idx + (dx < 0 ? 1 : -1)); restartAuto(); }
+    if (touchInChampionScroller) { touchInChampionScroller = false; return; }
+    if (Math.abs(dx) > 50) { goSlide(car.idx + (dx < 0 ? 1 : -1)); restartAuto(); }
   });
+  carEl.addEventListener('touchcancel', () => { touchX = null; touchInChampionScroller = false; }, { passive: true });
   $('heroSlides').addEventListener('click', e => {
     if (e.target.closest('[data-open-members]')) { currentUser() ? showMembers() : openLogin(); return; }
     if (e.target.closest('[data-open-signup]')) { openSignup(); return; }
@@ -7231,21 +7239,38 @@ startupDone = true;
   // Ver a carta de qualquer membro
   const cardModal = $('cardModal');
   let cardLastFocus = null;
-  const openCardModal = u => {
+  const cloneMemberCard = u => {
     const clone = freshCard();
     clone.removeAttribute('id'); clone.removeAttribute('style'); clone.classList.remove('cropping');
     clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
     clone.querySelectorAll('.cropping').forEach(el => { el.classList.remove('cropping'); el.removeAttribute('tabindex'); });
     fillCard(clone, u, readProfileOf(u), false);
-    $('cardModalBody').innerHTML = ''; $('cardModalBody').appendChild(clone);
+    return clone;
+  };
+  const showCardModal = () => {
     cardLastFocus = document.activeElement;
     if (!cardModal.classList.contains('open')) navPush({ kind: 'card', back: closeCardModalRaw });
     cardModal.classList.add('open'); cardModal.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden';
     setTimeout(() => $('cardClose').focus(), 30);
   };
+  const openCardModal = u => {
+    cardModal.classList.remove('multi-cards');
+    $('cardModalBody').replaceChildren(cloneMemberCard(u));
+    cardModal.querySelector('[role="dialog"]').setAttribute('aria-label', 'Carta de pescador');
+    showCardModal();
+  };
+  const openChampionCards = users => {
+    const unique = [...new Set((Array.isArray(users) ? users : []).filter(u => typeof u === 'string' && u))];
+    if (!unique.length) return;
+    if (unique.length === 1) { openCardModal(unique[0]); return; }
+    cardModal.classList.add('multi-cards');
+    $('cardModalBody').replaceChildren(...unique.map(cloneMemberCard));
+    cardModal.querySelector('[role="dialog"]').setAttribute('aria-label', `Cartas dos ${unique.length} campeões`);
+    showCardModal();
+  };
   const closeCardModal = () => { const was = cardModal.classList.contains('open'); closeCardModalRaw(); if (was) navConsume('card'); };
   const closeCardModalRaw = () => {
-    cardModal.classList.remove('open'); cardModal.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
+    cardModal.classList.remove('open', 'multi-cards'); cardModal.setAttribute('aria-hidden', 'true'); document.body.style.overflow = '';
     cardLastFocus && cardLastFocus.focus && cardLastFocus.focus();
   };
   let portfolioUser = null, memberFilter = '';
@@ -7310,6 +7335,12 @@ startupDone = true;
     const edit = $('memberPortfolio').querySelector('[data-edit-portfolio-profile]'); if (edit) edit.addEventListener('click', () => { showTab('profile'); showProfSec('card'); $('editProfileBtn').click(); });
   };
   document.addEventListener('click', e => {
+    const champions = e.target.closest('[data-champion-cards]');
+    if (champions) {
+      let users = [];
+      try { users = JSON.parse(champions.dataset.championCards || '[]'); } catch (_) {}
+      if (users.length) { openChampionCards(users); return; }
+    }
     const b = e.target.closest('[data-card-user]'); if (!b) return;
     // tocada dentro de uma publicação aberta: fecha a publicação para o perfil aparecer
     if (postView.classList.contains('open')) { if (navSwap('post')) closePostViewRaw(); else closePostView(); }
