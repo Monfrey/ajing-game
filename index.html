@@ -2940,11 +2940,10 @@ let fdb;
 try { fdb = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
 catch (_) { fdb = getFirestore(fbApp); }
 const PUBLIC_COLS = ['users', 'species', 'championships', 'rankHistory', 'config', 'profiles', 'posts', 'slides', 'levelIcons', 'partners', 'siteContentItems'];
-// Publicações e perfis (com fotos) são os dados mais pesados: carregam em segundo plano, sem atrasar a página inicial.
+// Publicações e perfis são pesados; só iniciam quando a pessoa entra na área que os utiliza.
 const DEFERRED_COLS = ['posts', 'profiles'];
 // A lista de espécies fica no documento config/speciesList (1 leitura); a coleção antiga só é lida até a migração.
 const FIRST_COLS = PUBLIC_COLS.filter(name => !DEFERRED_COLS.includes(name) && name !== 'species');
-let deferredLoaded = false;
 // Imagens usadas apenas na área autenticada não são baixadas para visitantes da página pública.
 const MEMBER_COLS = ['banners', 'eventRequests', 'speciesRequests', 'requestPhotos'];
 // Carregadas só quando uma tela precisa delas (economiza leituras do plano gratuito)
@@ -3012,7 +3011,22 @@ const ensureCol = (name, ref = fsCol(fdb, name)) => {
   entry.ready = listen(name, ref).then(unsub => { entry.unsub = unsub; entry.loaded = true; if (fbHooks.refresh) fbHooks.refresh(name); });
   return entry.ready;
 };
-const dropCol = name => { const e = lazy[name]; if (!e) return; delete lazy[name]; e.ready.then(() => e.unsub && e.unsub()); C[name] = {}; };
+let deferredReady = Promise.resolve(), deferredStarted = false, deferredLoaded = false;
+const ensureDeferred = () => {
+  if (deferredLoaded || deferredStarted) return deferredReady;
+  deferredStarted = true;
+  deferredReady = Promise.all(DEFERRED_COLS.map(name => ensureCol(name))).then(() => {
+    deferredLoaded = true;
+    if (fbHooks.refresh) DEFERRED_COLS.forEach(name => fbHooks.refresh(name));
+  });
+  return deferredReady;
+};
+const dropCol = name => {
+  const e = lazy[name];
+  if (e) { delete lazy[name]; e.ready.then(() => e.unsub && e.unsub()); }
+  C[name] = {};
+  if (DEFERRED_COLS.includes(name)) { deferredLoaded = false; deferredStarted = false; deferredReady = Promise.resolve(); }
+};
 const speciesFromList = () => C.config.speciesList && Array.isArray(C.config.speciesList.list);
 const speciesReady = () => speciesFromList() || !!(lazy.species && lazy.species.loaded);
 // Migração única: o primeiro administrador a abrir o site copia a coleção antiga para config/speciesList
@@ -3029,21 +3043,32 @@ const fbIsAdmin = () => { const u = fbUser(); return !!u && u.role === 'admin' &
 let memberGen = 0;
 const attachMember = async on => {
   memberGen++; memberUnsubs.forEach(u => u()); memberUnsubs = [];
-  if (!on) { MEMBER_COLS.forEach(n => { C[n] = {}; }); dropCol('postAudits'); dropCol('contactMessages'); dropCol('contactUnread'); C.memberMessages = {}; C.memberApplications = {}; return; }
-  const username = fbUser().username;
-  const refs = MEMBER_COLS.map(name => [name, fsCol(fdb, name)]);
-  refs.push(['memberMessages', fsCol(fdb, 'memberMessages', username, 'messages')]);
-  if (fbIsAdmin()) refs.push(['memberApplications', fsCol(fdb, 'memberApplications')]);
-  else { dropCol('postAudits'); dropCol('contactMessages'); dropCol('contactUnread'); }
-  // Os dados de membro chegam em segundo plano: a tela não espera por eles (cada parte é redesenhada quando chega)
+  if (!on) {
+    MEMBER_COLS.forEach(n => dropCol(n));
+    ['memberMessages', 'memberApplications', 'postAudits', 'contactMessages', 'contactUnread'].forEach(dropCol);
+    C.memberMessages = {}; C.memberApplications = {};
+    return;
+  }
+  // As caixas pessoais são lidas quando abertas; filas e fotos só são lidas nas telas que precisam delas.
+  const refs = [];
   const gen = ++memberGen;
   refs.forEach(([name, ref]) => listen(name, ref).then(unsub => {
     if (gen !== memberGen) { unsub(); return; }
     memberUnsubs.push(unsub);
     if (fbHooks.refresh) fbHooks.refresh(name);
   }));
-  if (fbIsAdmin()) ensureCol('contactUnread', query(fsCol(fdb, 'contactMessages'), where('read', '==', false)));
 };
+const ensureOwnCol = (name, field, value) => ensureCol(name, query(fsCol(fdb, name), where(field, '==', value)));
+const ensureMemberMessages = () => {
+  const username = fbUser()?.username;
+  return username ? ensureCol('memberMessages', fsCol(fdb, 'memberMessages', username, 'messages')) : Promise.resolve();
+};
+const ensureAdminRequests = () => fbIsAdmin()
+  ? Promise.all(['eventRequests', 'speciesRequests', 'requestPhotos', 'memberApplications'].map(name => ensureCol(name)))
+  : Promise.resolve();
+const ensureAdminMessages = () => fbIsAdmin()
+  ? ensureCol('contactMessages')
+  : Promise.resolve();
 
 // Grava uma coleção inteira a partir de uma lista: cria/atualiza o que mudou e apaga o que saiu
 const syncCol = (name, entries, remote = true) => {
@@ -3368,6 +3393,7 @@ const fb = {
   setPrivateProfile: (uid, data) => setDoc(fsDoc(fdb, 'privateProfiles', uid), clean(data)),
   deletePrivate: uid => deleteDoc(fsDoc(fdb, 'private', uid)),
   postsLoaded: () => deferredLoaded,
+  hasData: name => !!gotData[name],
   // publicações realmente recebidas (sem internet nenhuma, desiste do esboço depois de 12 s)
   postsArrived: () => !!gotData.posts || performance.now() > 12000,
   // Referência direta (sem cópia) da lista de espécies: muda de identidade sempre que a lista é atualizada
@@ -3425,9 +3451,14 @@ const fb = {
     return { claimed, repaired, crowned, changed: Object.keys(patch).length > 0 };
   }),
   ensure: name => ensureCol(name),
+  ensureOwn: (name, field, value) => ensureOwnCol(name, field, value),
+  ensureDeferred,
+  ensureMemberMessages,
+  ensureAdminRequests,
+  ensureAdminMessages,
   loaded: name => !!(lazy[name] && lazy[name].loaded),
   speciesReady: () => speciesReady(),
-  whenPostsLoaded: () => deferredReady,
+  whenPostsLoaded: ensureDeferred,
   errMsg: e => {
     if (e && e.code === 'invalid-argument') return `O Firestore rejeitou os dados enviados (${String(e.message || 'invalid-argument').slice(0, 260)}).`;
     return AUTH_MSG[e && e.code] || (e && e.code ? `Erro do servidor (${e.code}).` : 'Não foi possível concluir. Tente de novo.');
@@ -3443,10 +3474,6 @@ const firstReady = Promise.all(BLOCKING_COLS.map(name => listen(name)));
 const slidesReady = FIRST_COLS.includes('slides') ? listen('slides').then(u => { if (fbHooks.refresh) fbHooks.refresh('slides'); return u; }) : Promise.resolve();
 FIRST_COLS.filter(name => !BLOCKING_COLS.includes(name) && name !== 'slides').forEach(name => listen(name).then(() => { if (fbHooks.refresh) fbHooks.refresh(name); }));
 firstReady.then(() => { if (!speciesFromList()) ensureCol('species').then(maybeMigrateSpecies); });
-const deferredReady = Promise.all(DEFERRED_COLS.map(name => listen(name))).then(() => {
-  deferredLoaded = true;
-  if (fbHooks.refresh) DEFERRED_COLS.forEach(name => fbHooks.refresh(name));
-});
 let startupDone = false, authKnown = false;
 const authReady = new Promise(resolve => {
   let first = true;
@@ -3993,7 +4020,6 @@ startupDone = true;
         return;
       }
       if (u.active === false) { await fb.signOut(); loginError.textContent = 'Esta conta está desativada. Fale com um administrador.'; return; }
-      await Promise.all([loadPosts(), loadReqPhotos()]);
       store.set('ajing-session-hint', '1'); rememberSession(); loginForm.reset(); closeLogin(); showMembers('social');
     } catch (err) { loginError.textContent = fb.errMsg(err); }
     finally { btn.disabled = false; }
@@ -4093,6 +4119,19 @@ startupDone = true;
     if (name === 'admin' && !isAdmin()) name = 'social';
     if (name === 'members') requestAnimationFrame(() => { try { fitMemberCards(); } catch (_) {} });
     if (name === 'admin' && isAdmin() && (store.get('ajing-admin-sec', true) || 'carousel') === 'requests') fb.ensure('postAudits');
+    if (name === 'social' && currentUser()) fb.ensureDeferred();
+    if (name === 'admin' && isAdmin()) fb.ensureDeferred();
+    if (name === 'events' && currentUser()) {
+      Promise.all([fb.ensure('banners'), isAdmin() ? fb.ensure('eventRequests') : fb.ensureOwn('eventRequests', 'user', currentUser())])
+        .then(() => { if (currentTabName() === 'events') renderEvents(); }).catch(() => {});
+    }
+    if (name === 'species' && currentUser()) {
+      Promise.all([fb.ensure('requestPhotos'), isAdmin() ? fb.ensure('speciesRequests') : fb.ensureOwn('speciesRequests', 'user', currentUser())])
+        .then(() => loadReqPhotos().then(renderRequests)).catch(() => {});
+    }
+    if (name === 'admin' && isAdmin() && (store.get('ajing-admin-sec', true) || 'carousel') === 'requests') {
+      fb.ensureAdminRequests().then(renderRequests).catch(() => {});
+    }
     document.querySelectorAll('.admin-only').forEach(el => el.hidden = !isAdmin());
     tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
     panels.forEach(p => p.hidden = p.dataset.panel !== name);
@@ -5916,7 +5955,10 @@ startupDone = true;
     document.querySelectorAll('[data-admin-sec]').forEach(b => b.setAttribute('aria-current', String(b.dataset.adminSec === sec)));
     document.querySelectorAll('[data-admin-panel]').forEach(p => p.hidden = p.dataset.adminPanel !== sec);
     store.set('ajing-admin-sec', sec, true);
-    if (sec === 'requests' && isAdmin() && !membersPage.hidden) { fb.ensure('postAudits'); if (requestsStale) renderRequests(); }
+    if (sec === 'requests' && isAdmin() && !membersPage.hidden) {
+      fb.ensure('postAudits');
+      fb.ensureAdminRequests().then(() => { if (requestsStale) renderRequests(); }).catch(() => {});
+    }
     if (sec === 'award') renderAward();
   };
   document.querySelectorAll('[data-admin-sec]').forEach(b => b.addEventListener('click', () => showAdminSec(b.dataset.adminSec)));
@@ -6549,7 +6591,10 @@ startupDone = true;
     }
     catch(_) { heroSlides = defaultSlides(); }
   };
-  const saveSlides = async () => { await kvDB.set('hero-slides', heroSlides); };
+  const saveSlides = async () => {
+    if (!fb.hasData('slides')) throw new Error('O carrossel ainda está carregando. Aguarde e tente novamente.');
+    await kvDB.set('hero-slides', heroSlides);
+  };
 
   const resolveImage = img => {
     if (!img) return '';
@@ -6918,7 +6963,11 @@ startupDone = true;
     const prev = JSON.parse(JSON.stringify(heroSlides));
     if (editingId) heroSlides = heroSlides.map(s => s.id === editingId ? { ...s, ...data } : s);
     else heroSlides.push({ id: uid(), visible: true, ...data });
-    try { await saveSlides(); } catch(_) { heroSlides = prev; slideError.textContent = 'Não foi possível salvar o slide. Verifique a conexão ou tente uma imagem menor.'; return; }
+    try { await saveSlides(); } catch(err) {
+      heroSlides = prev;
+      slideError.textContent = err && err.code ? fb.errMsg(err) : err && err.message || 'Não foi possível salvar o slide. Verifique a conexão ou tente uma imagem menor.';
+      return;
+    }
     if (championSlide && priorSlide?.type === 'ranking-champion') {
       const users = getUsers();
       if (championUser) users.forEach(u => { u.seasonChampion = u.username === championUser; });
@@ -7378,14 +7427,18 @@ startupDone = true;
     document.querySelectorAll('[data-prof-sec]').forEach(b => b.setAttribute('aria-current', String(b.dataset.profSec === sec)));
     document.querySelectorAll('[data-prof-panel]').forEach(p => p.hidden = p.dataset.profPanel !== sec);
     store.set('ajing-prof-sec', sec, true);
+    if (sec === 'request' && currentUser()) {
+      Promise.all([fb.ensure('requestPhotos'), isAdmin() ? fb.ensure('speciesRequests') : fb.ensureOwn('speciesRequests', 'user', currentUser())])
+        .then(() => loadReqPhotos().then(renderRequests)).catch(() => {});
+    }
   };
   document.querySelectorAll('[data-prof-sec]').forEach(b => b.addEventListener('click', () => {
     toTop();
     showProfSec(b.dataset.profSec);
     if (b.dataset.profSec === 'messages') {
       const markUnread = () => fb.memberMessagesDB.all().filter(m => !m.read).forEach(m => fb.memberMessagesDB.markRead(m).then(renderMemberMessages).catch(() => {}));
-      if (isAdmin()) fb.ensure('contactMessages').then(() => { renderMemberMessages(); markUnread(); }).catch(() => showNotice('Não foi possível carregar as mensagens de contato.'));
-      else markUnread();
+      const load = isAdmin() ? fb.ensureAdminMessages() : fb.ensureMemberMessages();
+      load.then(() => { renderMemberMessages(); markUnread(); }).catch(() => showNotice('Não foi possível carregar as mensagens.'));
     }
   }));
 
@@ -7977,7 +8030,8 @@ startupDone = true;
 
   /* ===== Campeão na página inicial ===== */
   const renderChampion = () => {
-    settleChamps();
+    // Sem posts carregados não há base para recalcular resultados; preserve os campeões já salvos.
+    if (fb.postsLoaded()) settleChamps();
     renderHero();
     scheduleAutoAward();
   };
@@ -8263,7 +8317,7 @@ startupDone = true;
   showReqSec(store.get('ajing-req-sec', true) || 'posts');
   showScView(store.get('ajing-sc-view', true) || 'copy');
   showProfSec(store.get('ajing-prof-sec', true) || 'card');
-  Promise.all([loadPosts(), loadSpeciesPhotos(), loadReqPhotos(), loadChampBanners(), loadSlides()]).then(async () => {
+  Promise.all([loadSpeciesPhotos(), loadSlides()]).then(async () => {
     reloadLevels(); if (!rankAwardDirty) { rankAwardConfig = readRankAwardConfig(); renderRankAwardForm(); }
     renderChampion();
     // só encerra a sessão quando o login já foi confirmado e a conta realmente não existe (nunca no meio da espera)
