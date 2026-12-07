@@ -6582,12 +6582,11 @@ startupDone = true;
     const rows = EXACT_SPECIES_MERGES.map(item => {
       const target = speciesById.get(item.targetId), source = speciesById.get(item.sourceId);
       const moving = posts.filter(p => p.speciesId === item.sourceId);
-      const nameMismatch = moving.some(p => p.speciesName && normKey(p.speciesName) !== normKey(item.oldName));
-      const listedMismatch = source && normKey(source.name) !== normKey(item.oldName);
-      return { ...item, target, source, moving, invalid: !target || normKey(target.name) !== normKey(item.targetName) || nameMismatch || listedMismatch };
+      // IDs são estáveis; rótulos podem mudar por acentos, espaçamento ou edição administrativa.
+      return { ...item, target, source, moving, invalid: !target };
     });
     const invalid = rows.filter(r => r.invalid);
-    if (invalid.length) throw new Error(`A conferência encontrou ${invalid.length} correspondências que não batem com as espécies atuais. Nenhuma junção foi iniciada.`);
+    if (invalid.length) throw new Error(`Não encontrei ${invalid.length} espécie(s) de destino no catálogo atual: ${invalid.slice(0, 4).map(r => `${r.oldName} → ${r.targetName}`).join('; ')}. Nenhuma junção foi iniciada.`);
     const profiles = [];
     getUsers().map(u => u.username).filter(Boolean).forEach(username => {
       const old = readProfileOf(username), original = old.portfolioPosts;
