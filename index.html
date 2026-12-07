@@ -4398,7 +4398,7 @@ startupDone = true;
   let galleryModule = null, galleryModuleLoading = null;
   const openCommunityGallery = () => {
     if (!currentUser()) return;
-    galleryModuleLoading ||= import('./galeria.js?v=20261206-4').then(m => {
+    galleryModuleLoading ||= import('./galeria.js?v=20261206-5').then(m => {
       galleryModule = m.init({ root: $('galleryRoot'), fb, isAdmin, resizeImage, esc, showToast, askConfirm });
       return galleryModule;
     }).catch(err => { galleryModuleLoading = null; console.warn('Galeria:', err); $('galleryRoot').innerHTML = '<p class="gallery-empty">Não foi possível carregar a galeria. Tente novamente.</p>'; throw err; });
