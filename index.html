@@ -3736,6 +3736,7 @@ const fb = {
   whenPostsLoaded: ensureDeferred,
   errMsg: e => {
     if (e && e.code === 'species/in-use') return 'A lista não foi alterada: há espécies ainda ligadas a publicações. Use “Recuperar espécies” para restaurá-las ou confirme uma remoção pela ação própria.';
+    if (e && e.code === 'species/invalid-backup') return `A última planilha salva contém ${Number(e.count) || 'mais de 1.000'} espécies únicas, acima do limite de importação. Nada foi alterado; reimporte a planilha correta para substituir o backup.`;
     if (e && e.code === 'invalid-argument') return `O Firestore rejeitou os dados enviados (${String(e.message || 'invalid-argument').slice(0, 260)}).`;
     return AUTH_MSG[e && e.code] || (e && e.code ? `Erro do servidor (${e.code}).` : 'Não foi possível concluir. Tente de novo.');
   }
@@ -6360,11 +6361,26 @@ startupDone = true;
     const btn = e.currentTarget, saved = $('speciesSaved');
     btn.disabled = true; $('speciesError').textContent = ''; saved.textContent = 'Restaurando a última planilha importada…';
     try {
-      const source = fb.config('speciesList')?.lastImport?.list;
-      const restored = (Array.isArray(source) && source.length ? source : SPECIES_DEFAULT).map(clean);
+      const lastImport = fb.config('speciesList')?.lastImport || null;
+      const source = lastImport?.list;
+      const rows = (Array.isArray(source) && source.length ? source : SPECIES_DEFAULT).map(clean);
+      const unique = new Map();
+      rows.forEach(s => {
+        const name = String(s?.name || '').trim().replace(/\s+/g, ' '), key = normKey(name);
+        if (key) unique.set(key, { ...s, name });
+      });
+      const duplicatesRemoved = rows.length - unique.size;
+      const restored = [...unique.values()];
+      const usedBaseline = !Array.isArray(source) || !source.length;
       if (!restored.length) throw { code: 'unavailable' };
-      await fb.writeQuiet('ajing-species', restored, { allowOrphans: true });
-      saved.textContent = `${fmtNum(restored.length)} espécies restauradas da última planilha. As capturas antigas continuam preservadas.`;
+      // Uma importação aceita no máximo 1.000 linhas. Se a cópia continuar maior após
+      // remover duplicatas, não sobrescreve a lista ativa nem a última planilha salva.
+      if (restored.length > 1000) throw { code: 'species/invalid-backup', count: restored.length };
+      const repairedImport = usedBaseline
+        ? { list: restored, count: restored.length, importedAt: Date.now(), fileName: 'especies-padrao.xlsx', sheetName: 'Espécies', source: 'baseline' }
+        : duplicatesRemoved > 0 && lastImport ? { ...lastImport, list: restored, count: restored.length } : undefined;
+      await fb.writeQuiet('ajing-species', restored, { allowOrphans: true, ...(repairedImport ? { lastImport: repairedImport } : {}) });
+      saved.textContent = `${fmtNum(restored.length)} espécies restauradas${usedBaseline ? ' da planilha padrão' : ' da última planilha'}${duplicatesRemoved > 0 ? `; ${fmtNum(duplicatesRemoved)} duplicatas removidas` : ''}. As capturas antigas continuam preservadas.`;
       renderAll();
     } catch (err) { saved.textContent = ''; $('speciesError').textContent = 'Não foi possível recuperar a lista. ' + fb.errMsg(err); }
     finally { btn.disabled = false; }
