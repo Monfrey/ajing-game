@@ -3659,6 +3659,7 @@ const fb = {
   setPrivate: (uid, data) => setDoc(fsDoc(fdb, 'private', uid), clean(data)),
   syncPartners: entries => syncCol('partners', entries, fbIsAdmin()),
   getEmail: async uid => { const s = await getDoc(fsDoc(fdb, 'private', uid)); return s.exists() ? s.data().email || '' : ''; },
+  getPublicProfileForChampion: async username => { const s = await getDoc(fsDoc(fdb, 'profiles', username)); return s.exists() ? s.data() : {}; },
   getPrivateProfile: async uid => { const s = await getDoc(fsDoc(fdb, 'privateProfiles', uid)); return s.exists() ? s.data() : {}; },
   setPrivateProfile: (uid, data) => setDoc(fsDoc(fdb, 'privateProfiles', uid), clean(data), { merge: true }),
   deletePrivate: uid => deleteDoc(fsDoc(fdb, 'private', uid)),
@@ -7019,6 +7020,65 @@ startupDone = true;
   const champsEligible = () => getChamps().filter(c => c.settled && Array.isArray(c.champions) && c.champions.some(t => t.user)).sort((a, b) => b.end - a.end);
   const champsSlideEvent = s => { const c = s && s.champId && getChamps().find(x => x.id === s.champId); return c && c.settled && Array.isArray(c.champions) ? c : null; };
   const champsTitles = c => c ? c.champions.filter(t => t.user && getUsers().some(u => u.username === t.user)) : [];
+  const championThumbUsers = slide => {
+    if (!slide) return [];
+    const eventId = slide.type === 'champions' ? slide.champId : slide.championsOf;
+    const event = eventId && getChamps().find(c => c.id === eventId && c.settled && Array.isArray(c.champions));
+    if (event) {
+      const users = event.champions.filter(t => t.user && getUsers().some(u => u.username === t.user)).map(t => t.user);
+      if (slide.type === 'champions' || users.length > 1) return [...new Set(users)];
+    }
+    return slide.championUser ? [slide.championUser] : [];
+  };
+  const compactChampionThumb = source => new Promise(resolve => {
+    if (!/^data:image\/(?:webp|jpeg|png);base64,/i.test(String(source || ''))) { resolve(''); return; }
+    const image = new Image();
+    image.onload = () => {
+      try {
+        for (const [max, quality] of [[160, .48], [128, .38], [96, .3]]) {
+          const scale = Math.min(1, max / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(image.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext('2d'); context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height); context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          let thumb = canvas.toDataURL('image/webp', quality); if (!thumb.startsWith('data:image/webp')) thumb = canvas.toDataURL('image/jpeg', quality);
+          if (thumb.length <= 12000) { resolve(thumb); return; }
+        }
+      } catch (_) {}
+      resolve('');
+    };
+    image.onerror = () => resolve(''); image.src = source;
+  });
+  const buildChampionThumbs = async (slide, previous = {}, onlyMissing = false) => {
+    const thumbs = {}; let budget = 0;
+    for (const username of championThumbUsers(slide)) {
+      if (onlyMissing && Object.prototype.hasOwnProperty.call(previous, username)) { thumbs[username] = previous[username]; budget += String(previous[username] || '').length; continue; }
+      let profile = readProfileOf(username), fetched = false;
+      if (!profile.photo) {
+        try { profile = await fb.getPublicProfileForChampion(username); fetched = true; }
+        catch (_) { profile = null; }
+      }
+      let photo = profile ? await compactChampionThumb(profile.photo) : '';
+      if (!photo && !fetched && previous[username]) photo = previous[username];
+      if (budget + photo.length > 160000) photo = '';
+      thumbs[username] = photo; budget += photo.length;
+    }
+    return thumbs;
+  };
+  let championThumbSync = null;
+  const syncMissingChampionThumbs = () => {
+    if (!isAdmin() || !fb.hasData('slides')) return Promise.resolve();
+    if (championThumbSync) return championThumbSync;
+    championThumbSync = (async () => {
+      let changed = false;
+      for (const slide of heroSlides) {
+        if (!['champion', 'ranking-champion', 'champions'].includes(slide.type)) continue;
+        const users = championThumbUsers(slide), existing = slide.championThumbs && typeof slide.championThumbs === 'object' ? slide.championThumbs : {};
+        if (users.every(username => Object.prototype.hasOwnProperty.call(existing, username))) continue;
+        slide.championThumbs = await buildChampionThumbs(slide, existing, true); changed = true;
+      }
+      if (changed) { await saveSlides(); renderHero(); }
+    })().finally(() => { championThumbSync = null; });
+    return championThumbSync;
+  };
   const titleComp = (c, t) => (c.competitions || []).find(k => k && k.id === String(t.key).split(':')[0]) || null;
   const titlePhotoFixed = (c, t) => { const k = titleComp(c, t); return !!k && (k.type === 'biggest' || k.type === 'smallest'); };
   const titlePhotoOptions = (c, t) => {
@@ -7035,12 +7095,13 @@ startupDone = true;
     return Array.from({ length: parts }, (_, k) => ({ ...s, _part: k, _parts: parts }));
   });
   const titleValue = tt => tt.value == null ? '' : tt.unit === 'cm' ? `${String(tt.value).replace('.', ',')} cm` : tt.unit === 'pts' ? `${fmtNum(tt.value)} pts` : tt.unit ? `${tt.value} ${tt.unit}` : String(tt.value);
-  const champCardClone = (user, ribbonText) => {
+  const champCardClone = (user, ribbonText, publicThumb = '') => {
     const clone = freshCard();
     clone.removeAttribute('id'); clone.removeAttribute('style'); clone.classList.remove('cropping');
     clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
     clone.querySelectorAll('.cropping').forEach(el => { el.classList.remove('cropping'); el.removeAttribute('tabindex'); });
-    fillCard(clone, user, readProfileOf(user), false);
+    const profile = { ...readProfileOf(user) }; if (!profile.photo && publicThumb) profile.photo = publicThumb;
+    fillCard(clone, user, profile, false);
     clone.querySelector('.tc-holo').classList.add('champ-holo');
     if (ribbonText) { const ribbon = document.createElement('span'); ribbon.className = 'champ-ribbon'; ribbon.textContent = 'Campeão · ' + ribbonText; clone.appendChild(ribbon); }
     return clone;
@@ -7073,7 +7134,7 @@ startupDone = true;
             ${s.text ? `<p class="champ-text">${esc(s.text)}</p>` : ''}
             <div class="hero-cta">${buttonHTML(s.b1, 'btn-primary')}${buttonHTML(s.b2, 'btn-ghost')}</div>
           </div><div class="slide-media champ-multi champs-row" style="--n:${part.length}">${part.map(tt => { const p = titlePhoto(s.photos, c, tt);
-            return `<figure class="champ-mslot"><div class="champs-duo"><div class="champ-slide-card" data-champs-user="${esc(tt.user)}"></div>${p ? `<span class="champs-fish"><img src="${BLANK_IMG}" data-slide-post="${esc(p.id)}" alt="Captura de ${esc(displayName(tt.user))}: ${esc(p.speciesName)}"><small>${esc(p.speciesName)}</small></span>` : ''}</div><figcaption>${esc(tt.title)}${titleValue(tt) ? `<small>${esc(titleValue(tt))}</small>` : ''}</figcaption></figure>`; }).join('')}</div>
+            return `<figure class="champ-mslot"><div class="champs-duo"><div class="champ-slide-card" data-champs-user="${esc(tt.user)}" data-champs-slide="${esc(s.id)}"></div>${p ? `<span class="champs-fish"><img src="${BLANK_IMG}" data-slide-post="${esc(p.id)}" alt="Captura de ${esc(displayName(tt.user))}: ${esc(p.speciesName)}"><small>${esc(p.speciesName)}</small></span>` : ''}</div><figcaption>${esc(tt.title)}${titleValue(tt) ? `<small>${esc(titleValue(tt))}</small>` : ''}</figcaption></figure>`; }).join('')}</div>
         </div>`;
       }
       const multiEvent = s.type === 'champion' && multiChampionsEvent(s);
@@ -7088,7 +7149,7 @@ startupDone = true;
             <ul class="champ-titles">${titles.map(tt => `<li><b>${esc(displayName(tt.user))}</b><small>${esc(tt.title)}${titleValue(tt) ? ` · ${esc(titleValue(tt))}` : ''}</small></li>`).join('')}</ul>
             ${s.text && !/soma mais pontos/i.test(s.text) ? `<p class="champ-text">${esc(s.text)}</p>` : ''}
             <div class="hero-cta">${buttonHTML(s.b1, 'btn-primary')}${buttonHTML(s.b2, 'btn-ghost')}</div>
-          </div><div class="slide-media champ-multi">${titles.map((tt, j) => `<figure class="champ-mslot"><div class="champ-slide-card" data-champ-multi="${esc(s.id)}" data-i="${j}"></div><figcaption>${esc(tt.title)}${titleValue(tt) ? `<small>${esc(titleValue(tt))}</small>` : ''}</figcaption></figure>`).join('')}</div>
+          </div><div class="slide-media champ-multi">${titles.map((tt, j) => `<figure class="champ-mslot"><div class="champ-slide-card" data-champ-multi="${esc(s.id)}" data-champ-slide="${esc(s.id)}" data-i="${j}"></div><figcaption>${esc(tt.title)}${titleValue(tt) ? `<small>${esc(titleValue(tt))}</small>` : ''}</figcaption></figure>`).join('')}</div>
         </div>`;
       }
       if (s.type === 'champion' || s.type === 'ranking-champion') {
@@ -7136,10 +7197,10 @@ startupDone = true;
       if (img.complete && img.naturalWidth) setSlideContrast(slide, img);
       else img.addEventListener('load', () => setSlideContrast(slide, img), { once: true });
     });
-    $('heroSlides').querySelectorAll('[data-champs-user]').forEach(slot => { try { slot.appendChild(champCardClone(slot.dataset.champsUser, null)); } catch (_) {} });
+    $('heroSlides').querySelectorAll('[data-champs-user]').forEach(slot => { try { const slide = list.find(s => s.id === slot.dataset.champsSlide); slot.appendChild(champCardClone(slot.dataset.champsUser, null, slide?.championThumbs?.[slot.dataset.champsUser] || '')); } catch (_) {} });
     [...$('heroSlides').querySelectorAll('[data-champ-multi]')].forEach(slot => {
       const slide = list.find(s => s.id === slot.dataset.champMulti), ev = slide && multiChampionsEvent(slide), tt = ev && ev.champions[Number(slot.dataset.i)];
-      if (tt && getUsers().some(u => u.username === tt.user)) slot.appendChild(champCardClone(tt.user, null));
+      if (tt && getUsers().some(u => u.username === tt.user)) slot.appendChild(champCardClone(tt.user, null, slide?.championThumbs?.[tt.user] || ''));
     });
     [...$('heroSlides').querySelectorAll('[data-champ-card]')].forEach(slot => {
       const slide = list.find(s => s.id === slot.dataset.champCard), champion = slide && selectedCarouselChampion(slide);
@@ -7148,7 +7209,8 @@ startupDone = true;
         clone.removeAttribute('id'); clone.removeAttribute('style'); clone.classList.remove('cropping');
         clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
         clone.querySelectorAll('.cropping').forEach(el => { el.classList.remove('cropping'); el.removeAttribute('tabindex'); });
-        fillCard(clone, champion.user, readProfileOf(champion.user), false);
+        const profile = { ...readProfileOf(champion.user) }; if (!profile.photo && slide.championThumbs?.[champion.user]) profile.photo = slide.championThumbs[champion.user];
+        fillCard(clone, champion.user, profile, false);
         const q = n => clone.querySelector(`[data-k="${n}"]`);
         q('rankpts').textContent = '1º'; q('rankcnt').textContent = champion.countPos ? `${champion.countPos}º` : '—';
         clone.querySelector('.tc-holo').classList.add('champ-holo');
@@ -7350,6 +7412,7 @@ startupDone = true;
       if (b.label && b.target === 'url' && !/^https?:\/\/\S+$/i.test(b.url)) { slideError.textContent = `Informe um link válido (começando com https://) para o botão ${n}.`; return; }
     const data = { title, sub: $('sSub').value.trim(), text: $('sText').value.trim(), b1, b2, image: championSlide ? '' : slideImage,
       ...(champsSlide ? { type: 'champions', champId, photos: Object.fromEntries(Object.entries(champsDraft).filter(([, v]) => v)) } : championSlide ? { championUser } : { layout }) };
+    if (championSlide) data.championThumbs = await buildChampionThumbs({ ...(priorSlide || {}), ...data }, priorSlide?.championThumbs || {});
     const prev = JSON.parse(JSON.stringify(heroSlides));
     if (editingId) heroSlides = heroSlides.map(s => s.id === editingId ? { ...s, ...data } : s);
     else heroSlides.push({ id: uid(), visible: true, ...data });
@@ -8474,6 +8537,7 @@ startupDone = true;
     if (fb.postsLoaded()) settleChamps();
     renderHero();
     scheduleAutoAward();
+    if (isAdmin()) syncMissingChampionThumbs().catch(err => console.warn('Miniaturas dos campeões:', err));
   };
 
   /* ===== Premiação automática ao fim de cada temporada e campeonato =====
@@ -8580,6 +8644,7 @@ startupDone = true;
       if (usersChanged) writeJSON('ajing-users', users);
       if (slidesChanged) await saveSlides();
       renderAll(); settleChamps(); renderHero();
+      if (isAdmin()) syncMissingChampionThumbs().catch(err => console.warn('Miniaturas dos campeões:', err));
       try { renderRankChampionHistory(); } catch (_) {}
       if (notes.length) showToast(`<div><b>Premiação automática</b><small>${notes.map(esc).join(' ')}</small></div>`);
     } finally { autoAwardRunning = false; }
