@@ -1069,6 +1069,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .imp-table th{position:sticky;top:0;z-index:1;background:var(--surface-2);text-align:left;padding:7px 8px;font-size:.7rem;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .imp-table td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
 .imp-table td small{display:block;margin-top:3px;color:var(--muted);line-height:1.35}
+.imp-name-choice{display:flex;align-items:flex-start;gap:6px;margin-top:6px;font-size:.74rem;font-weight:600;color:var(--ink);cursor:pointer}
+.imp-name-choice input{flex:none;margin:2px 0 0;accent-color:var(--accent)}
+.imp-removals{margin:10px 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--orange) 45%,var(--line));border-radius:var(--radius-sm);background:color-mix(in srgb,var(--orange) 7%,var(--surface));font-size:.84rem}
+.imp-removals summary{margin-top:5px;color:var(--accent);cursor:pointer;font-weight:600}
+.imp-removals ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:3px 14px;margin:8px 0;padding-left:20px;font-size:.78rem}
+.imp-removals label{display:flex;align-items:flex-start;gap:8px;margin-top:9px;font-weight:650;cursor:pointer}
+.imp-removals label input{flex:none;margin:3px 0 0;accent-color:var(--danger)}
 .imp-table tr.is-error td{background:rgba(196,13,24,.05)}
 .imp-table tr.is-error td small{color:var(--danger)}
 .imp-table tr.is-same td{color:var(--muted)}
@@ -2545,6 +2552,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               <section class="sp-import" id="spImportPanel" aria-labelledby="spImportTitle" hidden>
                 <div class="sp-import-head"><div><h4 id="spImportTitle">Importar planilha</h4><p class="muted" id="spImportInfo"></p></div><button class="icon-btn" id="spImportClose" type="button" aria-label="Fechar importação"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
                 <div class="imp-summary" id="spImportSummary"></div>
+                <div class="imp-removals" id="spImportRemovals" hidden><b id="spImportRemovalCount"></b><details><summary>Ver espécies que sairão do catálogo</summary><ul id="spImportRemovalList"></ul></details><label><input id="spImportConfirmRemovals" type="checkbox">Confirmo que quero remover essas espécies da lista ativa e da lista de recuperação.</label></div>
                 <div class="imp-wrap"><table class="imp-table"><thead><tr><th class="imp-check"><input type="checkbox" id="spImportAll" aria-label="Marcar ou desmarcar todas as linhas importáveis"></th><th>Linha</th><th>Nome popular</th><th>Nome científico</th><th>Habitat</th><th>Pts</th><th>Situação</th></tr></thead><tbody id="spImportBody"></tbody></table></div>
                 <div class="form-error" id="spImportError" role="alert"></div>
                 <div class="form-actions"><button class="btn btn-primary" id="spImportConfirm" type="button">Importar</button><button class="btn btn-ghost" id="spImportCancel" type="button">Cancelar</button></div>
@@ -6562,7 +6570,12 @@ startupDone = true;
     if (list.some(s => s.id !== editingSpeciesId && s.name.toLowerCase() === name.toLowerCase())) { err.textContent = 'Essa espécie já está cadastrada.'; return; }
     if (editingSpeciesId) {
       const species = list.find(s => s.id === editingSpeciesId); if (!species) { closeSpeciesEdit(); return; }
-      const oldPoints = species.points, nextList = list.map(item => item.id === species.id ? { ...item, name, sci, points, habitat } : item);
+      const oldPoints = species.points, nextList = list.map(item => {
+        if (item.id !== species.id) return item;
+        const aliases = Array.isArray(item.importAliases) ? [...item.importAliases] : [];
+        if (item.name !== name && !aliases.some(alias => normKey(alias) === normKey(item.name))) aliases.push(item.name);
+        return { ...item, name, sci, points, habitat, importAliases: aliases.slice(-12) };
+      });
       const submit = $('speciesSubmit'); submit.disabled = true; err.textContent = ''; $('speciesSaved').textContent = 'Salvando espécie…';
       try { await fb.writeQuiet('ajing-species', nextList); }
       catch (saveErr) { $('speciesSaved').textContent = ''; err.textContent = 'Não foi possível salvar a espécie. ' + fb.errMsg(saveErr); submit.disabled = false; return; }
@@ -6886,7 +6899,7 @@ startupDone = true;
   const HAB_IN = { 'agua salgada': 'salt', 'salgada': 'salt', 'marinha': 'salt', 'mar': 'salt', 'agua doce': 'fresh', 'doce': 'fresh', 'ambos': 'both', 'ambas': 'both', 'doce e salgada': 'both', 'salgada e doce': 'both', 'agua doce e salgada': 'both', 'agua salgada e doce': 'both', 'salt': 'salt', 'fresh': 'fresh', 'both': 'both' };
   const IMPORT_COLS = { name: ['nome popular', 'nome', 'especie', 'nome comum'], sci: ['nome cientifico', 'cientifico'], habitat: ['habitat', 'ambiente'], points: ['pontuacao', 'pontos', 'pts'] };
   const HAB_SHORT = { salt: 'Água salgada', fresh: 'Água doce', both: 'Ambos' };
-  let importRows = [], importBusy = false, importSourceFile = '', importSheetName = '';
+  let importRows = [], importBusy = false, importSourceFile = '', importSheetName = '', importRemovalSignature = '';
   const findHeader = rows => {
     for (let i = 0; i < Math.min(rows.length, 15); i++) {
       const cells = rows[i].map(normKey), map = {};
@@ -6936,7 +6949,9 @@ startupDone = true;
     return null;
   };
   const analyzeImport = sheet => {
-    const species = getSpecies(), seen = new Map(), out = [];
+    const species = getSpecies(), seen = new Map(), claimed = new Map(), out = [];
+    const savedBaseline = fb.config('speciesList')?.lastImport?.list;
+    const previous = Array.isArray(savedBaseline) ? savedBaseline : SPECIES_DEFAULT;
     sheet.data.forEach(({ line, row }) => {
       const m = sheet.map, name = String(row[m.name] ?? '').trim().replace(/\s+/g, ' '), sci = m.sci != null ? String(row[m.sci] ?? '').trim().replace(/\s+/g, ' ') : '';
       const habRaw = String(row[m.habitat] ?? '').trim(), habitat = HAB_IN[normKey(habRaw)] || '';
@@ -6947,18 +6962,42 @@ startupDone = true;
       if (!habitat) errors.push(habRaw ? `habitat "${habRaw}" não reconhecido (use Água Salgada, Água Doce ou Ambos)` : 'habitat vazio');
       if (String(ptsRaw).trim() === '') errors.push('pontuação vazia'); else if (!Number.isInteger(points) || points < 1 || points > 1000) errors.push('pontuação deve ser um número inteiro de 1 a 1000');
       const key = normKey(name);
+      const sciKey = normKey(sci);
       if (name && seen.has(key)) errors.push(`repetida na planilha (linha ${seen.get(key)})`);
       if (name && !seen.has(key)) seen.set(key, line);
-      const r = { line, name, sci, habitat, points, errors, include: false, status: 'error', note: '' };
+      const r = { line, name, sci, habitat, points, errors, include: false, status: 'error', note: '', identityConflict: false, preserveName: false, useSpreadsheetName: false };
       if (!errors.length) {
-        const existing = species.find(s => normKey(s.name) === key);
+        const exactName = species.filter(s => normKey(s.name) === key);
+        const aliases = species.filter(s => Array.isArray(s.importAliases) && s.importAliases.some(alias => normKey(alias) === key));
+        const priorName = previous.filter(s => normKey(s.name) === key);
+        const priorSci = sciKey ? previous.filter(s => normKey(s.sci || '') === sciKey) : [];
+        const savedRows = [...priorName, ...priorSci];
+        const savedMatches = [...new Map(savedRows.map(s => [s.id, species.find(current => current.id === s.id)]).filter(([, current]) => current).map(([id, current]) => [id, current])).values()];
+        const scientific = sciKey ? species.filter(s => normKey(s.sci || '') === sciKey) : [];
+        let existing = null, matchType = '';
+        const candidates = [...new Map([...exactName, ...aliases, ...savedMatches, ...scientific].map(s => [s.id, s])).values()];
+        const ambiguous = exactName.length > 1 || aliases.length > 1 || savedMatches.length > 1 || scientific.length > 1 || candidates.length > 1;
+        if (ambiguous) { r.identityConflict = true; errors.push('nome popular, nome anterior ou nome científico apontam para espécies diferentes'); }
+        else if (candidates.length === 1) {
+          existing = candidates[0];
+          matchType = exactName.length ? 'name' : aliases.length ? 'alias' : savedMatches.length ? 'import' : 'scientific';
+        }
+        if (existing && claimed.has(existing.id)) {
+          r.identityConflict = true;
+          errors.push(`esta linha e a linha ${claimed.get(existing.id)} apontam para a mesma espécie cadastrada`);
+          existing = null;
+        }
         if (existing) {
+          claimed.set(existing.id, line);
+          r.existingId = existing.id; r.existingName = existing.name; r.matchType = matchType;
+          r.preserveName = existing.name !== name;
           const changes = [];
           if (sci && sci !== (existing.sci || '')) changes.push('nome científico');
           if (habitat !== existing.habitat) changes.push(habitatOk(existing.habitat) ? `habitat ${HAB_SHORT[existing.habitat].toLowerCase()} → ${HAB_SHORT[habitat].toLowerCase()}` : `habitat → ${HAB_SHORT[habitat].toLowerCase()}`);
           if (points !== existing.points) changes.push(`${existing.points} → ${points} pts`);
-          Object.assign(r, changes.length ? { status: 'update', include: true, existingId: existing.id, note: changes.join(' · ') } : { status: 'same', include: true, existingId: existing.id, note: 'Sem mudanças nos dados' });
-        } else {
+          if (r.preserveName) changes.push(`nome atual será preservado: ${existing.name}`);
+          Object.assign(r, changes.length ? { status: 'update', include: true, note: changes.join(' · ') } : { status: 'same', include: true, note: 'Sem mudanças nos dados' });
+        } else if (!r.identityConflict) {
           Object.assign(r, { status: 'new', include: true });
         }
       }
@@ -6967,31 +7006,46 @@ startupDone = true;
     return out;
   };
   const importable = r => !r.errors.length && ['new', 'update', 'same'].includes(r.status);
+  const getImportOmittedSpecies = () => {
+    const includedIds = new Set(importRows.filter(r => importable(r) && r.include && r.existingId).map(r => r.existingId));
+    return getSpecies().filter(s => !includedIds.has(s.id));
+  };
   const renderImport = () => {
-    const c = { new: 0, update: 0, same: 0, error: 0, warn: 0 };
-    importRows.forEach(r => { if (r.warn) c.warn++; else c[r.status]++; });
+    const c = { new: 0, update: 0, same: 0, error: 0, warn: 0, conflict: 0 };
+    importRows.forEach(r => { if (r.warn) c.warn++; else c[r.status]++; if (r.identityConflict) c.conflict++; });
     const chosen = importRows.filter(r => importable(r) && r.include).length;
+    const omittedSpecies = getImportOmittedSpecies(), removalSignature = omittedSpecies.map(s => s.id).sort().join('|');
+    if (removalSignature !== importRemovalSignature) { $('spImportConfirmRemovals').checked = false; importRemovalSignature = removalSignature; }
+    $('spImportRemovals').hidden = !omittedSpecies.length;
+    $('spImportRemovalCount').textContent = omittedSpecies.length === 1
+      ? '1 espécie atual não aparece entre as linhas selecionadas e sairá do catálogo e da lista de recuperação:'
+      : `${omittedSpecies.length} espécies atuais não aparecem entre as linhas selecionadas e sairão do catálogo e da lista de recuperação:`;
+    $('spImportRemovalList').innerHTML = omittedSpecies.map(s => `<li>${esc(s.name)}</li>`).join('');
     $('spImportSummary').innerHTML = [
       '<span class="imp-chip warn">Esta planilha substituirá a lista ativa; capturas anteriores serão mantidas.</span>',
+      '<span class="imp-chip same">Nomes revisados serão preservados por nome anterior, ID da importação ou nome científico.</span>',
       c.new && `<span class="imp-chip new">${c.new} ${c.new === 1 ? 'nova' : 'novas'}</span>`,
       c.update && `<span class="imp-chip update">${c.update} para atualizar</span>`,
       c.same && `<span class="imp-chip same">${c.same} já ${c.same === 1 ? 'cadastrada' : 'cadastradas'}, sem mudanças</span>`,
       c.warn && `<span class="imp-chip warn">${c.warn} ${c.warn === 1 ? 'parecida' : 'parecidas'} com espécies existentes (desmarcadas)</span>`,
-      c.error && `<span class="imp-chip error">${c.error} com erro (não serão importadas)</span>`
+      c.error && `<span class="imp-chip error">${c.error} com erro (não serão importadas)</span>`,
+      c.conflict && `<span class="imp-chip error">${c.conflict} correspondência(s) ambígua(s): ajuste antes de substituir a lista</span>`
     ].filter(Boolean).join('') || '<span class="imp-chip same">Nenhuma linha preenchida</span>';
     const label = { new: 'Nova', update: 'Atualizar', same: 'Sem mudanças', error: 'Erro' };
     $('spImportBody').innerHTML = importRows.map((r, i) => `<tr class="is-${r.status}${r.warn ? ' is-warn' : ''}">
       <td class="imp-check">${importable(r) ? `<input type="checkbox" data-imp-row="${i}" ${r.include ? 'checked' : ''} aria-label="Importar linha ${r.line}: ${esc(r.name)}">` : ''}</td>
       <td class="imp-line">${r.line}</td><td><b>${esc(r.name || '—')}</b></td><td><i>${esc(r.sci)}</i></td><td>${r.habitat ? HAB_SHORT[r.habitat] : '—'}</td><td>${Number.isFinite(r.points) ? r.points : '—'}</td>
-      <td><span class="imp-chip ${r.warn ? 'warn' : r.status}">${r.warn ? 'Nova · conferir' : label[r.status]}</span>${r.errors.length ? `<small>${esc(r.errors.join('; '))}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</td></tr>`).join('');
+      <td><span class="imp-chip ${r.warn ? 'warn' : r.status}">${r.warn ? 'Nova · conferir' : label[r.status]}</span>${r.errors.length ? `<small>${esc(r.errors.join('; '))}</small>` : r.preserveName ? `<small>Nome atual “${esc(r.existingName)}” será mantido.</small><label class="imp-name-choice"><input type="checkbox" data-imp-name="${i}" ${r.useSpreadsheetName ? 'checked' : ''}> Usar nome da planilha nesta espécie</label>${r.note ? `<small>${esc(r.note)}</small>` : ''}` : r.note ? `<small>${esc(r.note)}</small>` : ''}</td></tr>`).join('');
     const boxes = importRows.filter(importable);
     $('spImportAll').checked = boxes.length > 0 && boxes.every(r => r.include);
     $('spImportAll').indeterminate = boxes.some(r => r.include) && !boxes.every(r => r.include);
     $('spImportAll').disabled = !boxes.length;
-    const btn = $('spImportConfirm'); btn.disabled = !chosen || importBusy;
-    btn.textContent = importBusy ? 'Substituindo…' : chosen ? `Substituir lista por ${chosen} ${chosen === 1 ? 'espécie' : 'espécies'}` : 'Nenhuma espécie válida selecionada';
+    const hasIdentityConflicts = c.conflict > 0, removalsConfirmed = !omittedSpecies.length || $('spImportConfirmRemovals').checked, btn = $('spImportConfirm'); btn.disabled = !chosen || importBusy || hasIdentityConflicts || !removalsConfirmed;
+    $('spImportError').textContent = hasIdentityConflicts ? 'Há espécies cuja correspondência não é segura. Corrija os dados ou cancele a importação; a lista atual não será substituída enquanto houver esses conflitos.' : omittedSpecies.length && !removalsConfirmed ? 'Confira as espécies listadas acima. A importação só continua depois da confirmação explícita da remoção.' : '';
+    btn.textContent = importBusy ? 'Substituindo…' : hasIdentityConflicts ? 'Resolva as correspondências ambíguas' : !removalsConfirmed ? 'Confirme as espécies que sairão' : chosen ? `Substituir lista por ${chosen} ${chosen === 1 ? 'espécie' : 'espécies'}` : 'Nenhuma espécie válida selecionada';
   };
-  const closeImport = () => { importRows = []; importSourceFile = ''; importSheetName = ''; $('spImportPanel').hidden = true; $('spImportError').textContent = ''; $('spImportBody').innerHTML = ''; };
+  $('spImportConfirmRemovals').addEventListener('change', renderImport);
+  const closeImport = () => { importRows = []; importSourceFile = ''; importSheetName = ''; importRemovalSignature = ''; $('spImportConfirmRemovals').checked = false; $('spImportPanel').hidden = true; $('spImportError').textContent = ''; $('spImportBody').innerHTML = ''; };
   $('spImportBtn').addEventListener('click', () => { if (isAdmin() && !importBusy) $('spImportFile').click(); });
   $('spImportFile').addEventListener('change', async () => {
     const file = $('spImportFile').files && $('spImportFile').files[0]; $('spImportFile').value = '';
@@ -7003,6 +7057,7 @@ startupDone = true;
       const sheet = await readSpeciesSheet(file);
       if (!sheet) { err.textContent = 'Não encontrei as colunas "Nome Popular", "Habitat" e "Pontuação" na planilha. Baixe a planilha modelo e use os mesmos títulos na primeira linha.'; return; }
       if (sheet.data.length > 1000) { err.textContent = `A planilha tem ${sheet.data.length} linhas. Importe no máximo 1000 de cada vez.`; return; }
+      importRemovalSignature = ''; $('spImportConfirmRemovals').checked = false;
       importRows = analyzeImport(sheet);
       importSourceFile = file.name.slice(0, 180); importSheetName = sheet.sheetName;
       $('spImportInfo').textContent = `${file.name} · aba "${sheet.sheetName}" · ${importRows.length} ${importRows.length === 1 ? 'linha' : 'linhas'}`;
@@ -7012,29 +7067,42 @@ startupDone = true;
       err.textContent = e2 && e2.message === 'xlsx' ? 'Não foi possível carregar o leitor de planilhas. Verifique a conexão com a internet e tente de novo.' : 'Não foi possível ler esse arquivo. Confira se é uma planilha válida e tente de novo.';
     } finally { btn.disabled = false; btn.innerHTML = label; }
   });
-  $('spImportBody').addEventListener('change', e => { const cb = e.target.closest('[data-imp-row]'); if (!cb) return; const r = importRows[Number(cb.dataset.impRow)]; if (r) r.include = cb.checked; renderImport(); });
+  $('spImportBody').addEventListener('change', e => {
+    const nameChoice = e.target.closest('[data-imp-name]');
+    if (nameChoice) { const r = importRows[Number(nameChoice.dataset.impName)]; if (r) r.useSpreadsheetName = nameChoice.checked; renderImport(); return; }
+    const cb = e.target.closest('[data-imp-row]'); if (!cb) return; const r = importRows[Number(cb.dataset.impRow)]; if (r) r.include = cb.checked; renderImport();
+  });
   $('spImportAll').addEventListener('change', () => { const v = $('spImportAll').checked; importRows.forEach(r => { if (importable(r)) r.include = v; }); renderImport(); });
   $('spImportClose').addEventListener('click', closeImport);
   $('spImportCancel').addEventListener('click', closeImport);
   $('spImportConfirm').addEventListener('click', async () => {
     if (!isAdmin() || importBusy) return;
+    if (importRows.some(r => r.identityConflict)) { renderImport(); return; }
     const chosen = importRows.filter(r => importable(r) && r.include); if (!chosen.length) return;
+    const omittedNow = getImportOmittedSpecies(), removalSignatureNow = omittedNow.map(s => s.id).sort().join('|');
+    if (removalSignatureNow !== importRemovalSignature || (omittedNow.length && !$('spImportConfirmRemovals').checked)) { renderImport(); return; }
     importBusy = true; renderImport(); $('spImportError').textContent = '';
     const current = readJSON('ajing-species', []), snapshot = fb.config('speciesList')?.lastImport?.list;
     const previous = Array.isArray(snapshot) ? snapshot : SPECIES_DEFAULT;
     const ids = new Set(), replacement = chosen.map(r => {
-      const old = current.find(s => normKey(s.name) === normKey(r.name)) || previous.find(s => normKey(s.name) === normKey(r.name));
+      const old = current.find(s => s.id === r.existingId) || current.find(s => normKey(s.name) === normKey(r.name)) || previous.find(s => normKey(s.name) === normKey(r.name));
       let id = old?.id || archivedSpeciesId(r.name, ids, r.sci) || uid();
       while (ids.has(id)) id = uid();
       ids.add(id);
-      return { id, name: r.name, sci: r.sci, habitat: r.habitat, points: r.points };
+      const preserveName = !!old && r.preserveName && !r.useSpreadsheetName;
+      const name = preserveName ? old.name : r.name;
+      const aliases = Array.isArray(old?.importAliases) ? [...old.importAliases] : [];
+      [old?.name, r.name].filter(alias => alias && normKey(alias) !== normKey(name)).forEach(alias => {
+        if (!aliases.some(saved => normKey(saved) === normKey(alias))) aliases.push(alias);
+      });
+      return { id, name, sci: r.sci || old?.sci || '', habitat: r.habitat, points: r.points, ...(aliases.length ? { importAliases: aliases.slice(-12) } : {}) };
     });
     const importedAt = Date.now();
     const lastImport = { list: replacement, importedAt, fileName: importSourceFile || 'planilha.xlsx', sheetName: importSheetName || '', count: replacement.length, source: 'upload' };
     try { await fb.writeQuiet('ajing-species', replacement, { allowOrphans: true, lastImport }); }
     catch (e2) { importBusy = false; renderImport(); $('spImportError').textContent = 'Não foi possível salvar a importação. ' + fb.errMsg(e2); return; }
     importBusy = false; closeImport(); renderAll(); renderChampion();
-    $('speciesSaved').textContent = `Importação concluída: a lista ativa agora contém exatamente ${fmtNum(replacement.length)} espécies da planilha. Capturas antigas foram mantidas; “Recuperar espécies” restaura a lista padrão fixa.`;
+    $('speciesSaved').textContent = `Importação concluída: ${fmtNum(replacement.length)} espécies. As nomenclaturas revisadas correspondidas foram preservadas${omittedNow.length ? `; ${fmtNum(omittedNow.length)} espécies foram removidas conforme sua confirmação` : '; nenhuma espécie atual ficou de fora'}; “Recuperar espécies” restaura esta lista atualizada.`;
   });
   $('spTemplateBtn').addEventListener('click', () => {
     const a = document.createElement('a'); a.href = './especies-padrao.xlsx'; a.download = 'especies-padrao.xlsx';
