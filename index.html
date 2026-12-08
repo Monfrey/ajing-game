@@ -508,6 +508,7 @@ select{font:inherit;color:inherit}
 .m-avatar.sm{width:22px;height:22px;flex:none}
 .role-badge{font-size:.68rem;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
 .role-badge.admin{background:color-mix(in srgb,var(--orange) 18%,transparent);color:var(--ink)}
+.role-badge.moderator{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
 /* Espécies */
 .species-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
 .species-search{max-width:420px;margin:12px 0}
@@ -2337,7 +2338,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
         <button type="button" role="tab" data-tab="members" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 2-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.5 3 5"/></svg>Membros</button>
         <button type="button" role="tab" data-tab="species" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12c4-6 10-6 14 0-4 6-10 6-14 0zM17 12l4-4v8z"/></svg>Espécies</button>
         <button type="button" role="tab" data-tab="gallery" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Galeria</button>
-        <button type="button" role="tab" data-tab="admin" aria-selected="false" class="admin-only" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg>Administração<span class="tab-badge" id="adminBadge" hidden></span></button>
+        <button type="button" role="tab" data-tab="admin" aria-selected="false" class="admin-or-moderator" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg><span id="adminTabLabel">Administração</span><span class="tab-badge" id="adminBadge" hidden></span></button>
       </nav>
       <nav class="m-tabs m-tabs-bottom" role="tablist" aria-label="Navegação principal da área de membros">
         <button type="button" role="tab" data-tab="social" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg><span>Social Fish</span></button>
@@ -2414,7 +2415,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
         </section>
 
         <section class="panel" role="tabpanel" data-panel="admin" hidden>
-          <div class="panel-head"><div><h3>Administração</h3><p>Gerencie o conteúdo do site e o acesso da comunidade.</p></div></div>
+          <div class="panel-head"><div><h3 id="adminPanelTitle">Administração</h3><p id="adminPanelDescription">Gerencie o conteúdo do site e o acesso da comunidade.</p></div></div>
           <div class="media-migrate" id="mediaMigrateBox" hidden><div><b>Otimização das fotos</b><small id="mediaMigrateText"></small></div><button class="btn btn-primary" id="mediaMigrateBtn" type="button">Otimizar agora</button></div>
             <nav class="admin-subnav admin-main-nav" aria-label="Seções da administração">
             <button type="button" data-admin-sec="requests"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 5h14l1 8v6H4v-6z"/></svg>Solicitações<span class="count" id="cntReq"></span></button>
@@ -2426,6 +2427,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
             <button type="button" data-admin-sec="partners"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4.5 4.5 0 0 1 7.5-3.4"/></svg>Parceiros</button>
             <button type="button" data-admin-sec="species"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12c4-5.5 10.5-5.5 15 0-4.5 5.5-11 5.5-15 0zM17.5 12 22 8v8z"/></svg>Espécies<span class="count" id="cntSpecies"></span></button>
             <button type="button" data-admin-sec="users"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Usuários<span class="count" id="cntUsers"></span></button>
+            <button type="button" data-admin-sec="moderation" class="moderator-only" hidden><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>Moderação</button>
           </nav>
           <div class="admin-box car-admin" data-admin-panel="carousel">
             <div class="box-head"><p class="box-desc">Slides exibidos no topo da página inicial, na ordem desta lista.</p><div class="form-actions"><button class="btn btn-ghost" id="champsSlideNew" type="button">Novo slide de campeões</button><button class="btn btn-ghost" id="champRestore" type="button" hidden>Restaurar slide do campeonato</button><button class="btn btn-ghost" id="rankAwardRestore" type="button" hidden>Restaurar slide da premiação</button><button class="btn btn-primary" id="slideNew" type="button">Novo slide</button></div></div>
@@ -2560,7 +2562,23 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               </div>
               <ul class="admin-list sp-admin-list" id="speciesAdminList"></ul>
             </div>
-            <div class="admin-box" data-admin-panel="requests" hidden>
+          <div class="admin-box moderator-tools" data-admin-panel="moderation" hidden>
+            <section class="moderation-section">
+              <div class="panel-head"><div><h3>Corrigir espécie das publicações</h3><p>Altere somente a espécie das publicações de outros membros. A pontuação acompanha a espécie escolhida.</p></div><label class="feed-search"><input id="moderatorPostSearch" type="search" placeholder="Buscar membro ou espécie" aria-label="Buscar publicação por membro ou espécie"></label></div>
+              <ul class="admin-list req-list" id="moderatorPostSpeciesList"></ul>
+              <p class="muted" id="moderatorPostSpeciesCount" aria-live="polite"></p>
+            </section>
+            <section class="moderation-section">
+              <div class="panel-head"><div><h3>Inscrições em campeonatos</h3><p>Aprove ou recuse solicitações de outros membros.</p></div></div>
+              <ul class="admin-list req-list req-queue" id="moderatorEventRequests"></ul>
+            </section>
+            <section class="moderation-section">
+              <div class="panel-head"><div><h3>Solicitações de espécies</h3><p>Aprove ou recuse cadastros enviados pelos membros.</p></div></div>
+              <ul class="req-review" id="moderatorSpeciesRequests"></ul>
+            </section>
+            <div class="form-error" id="moderatorError" role="alert"></div><p class="saved" id="moderatorSaved" aria-live="polite"></p>
+          </div>
+          <div class="admin-box" data-admin-panel="requests" hidden>
               <p class="box-desc">Revise o que os membros enviaram. Cada análise fica registrada no histórico e pode ser editada depois, se precisar.</p>
               <nav class="req-subnav" aria-label="Tipos de solicitação">
                 <button type="button" data-req-sec="posts"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg>Postagens<span class="count" id="cntReqPosts"></span></button>
@@ -2667,7 +2685,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
                 <div class="uf-grid">
                   <div class="field"><label for="uName">Usuário</label><input id="uName" maxlength="30" autocomplete="off" autocapitalize="words" required><span class="hint">De 3 a 30 caracteres: letras (com ou sem acento), números, espaços, ponto, hífen ou sublinhado.</span></div>
                   <div class="field" id="uEmailField"><label for="uEmail">E-mail</label><input id="uEmail" type="email" maxlength="120" autocomplete="off"><span class="hint">Usado para entrar e para redefinir a senha.</span></div>
-                  <div class="field"><label for="uRole">Perfil</label><select id="uRole"><option value="member">Membro</option><option value="admin">Administrador</option></select><span class="hint" id="uRoleHint"></span></div>
+                  <div class="field"><label for="uRole">Perfil</label><select id="uRole"><option value="member">Membro</option><option value="moderator">Moderador</option><option value="admin">Administrador</option></select><span class="hint" id="uRoleHint"></span></div>
                   <div class="field" id="uPassField"><label for="uPass" id="uPassLabel">Senha</label><input id="uPass" type="password" maxlength="40" autocomplete="new-password"><span class="hint" id="uPassHint">Mínimo de 6 caracteres.</span></div>
                   <div class="field" id="uPass2Field"><label for="uPass2">Confirmar senha</label><input id="uPass2" type="password" maxlength="40" autocomplete="new-password"></div>
                   <label class="u-crown-toggle"><input id="uSeasonChampion" type="checkbox"><span><b>Exibir coroa de campeão da temporada</b><small>Ao marcar, a coroa será transferida para esta carta e removida da carta anterior.</small></span></label>
@@ -3077,7 +3095,7 @@ const FIRST_COLS = PUBLIC_COLS.filter(name => !DEFERRED_COLS.includes(name) && n
 const MEMBER_COLS = ['banners', 'eventRequests', 'speciesRequests', 'requestPhotos'];
 // Carregadas só quando uma tela precisa delas (economiza leituras do plano gratuito)
 const LAZY_COLS = ['postAudits', 'contactMessages', 'contactUnread'];
-const C = {}; [...PUBLIC_COLS, ...MEMBER_COLS, ...LAZY_COLS].forEach(n => { C[n] = {}; }); C.memberApplications = {};
+const C = {}; [...PUBLIC_COLS, ...MEMBER_COLS, ...LAZY_COLS].forEach(n => { C[n] = {}; }); C.memberApplications = {}; C.speciesRequestsPending = {};
 C.postAudits = {}; C.memberMessages = {};
 const fbHooks = { refresh: null, notifications: null };
 const clean = x => JSON.parse(JSON.stringify(x ?? null));
@@ -3174,13 +3192,14 @@ const speciesReady = () => speciesFromList() || !!gotData.config;
 let authUid = null, memberUnsubs = [], authSeq = Promise.resolve();
 const fbUser = () => authUid ? C.users[authUid] || null : null;
 const fbIsAdmin = () => { const u = fbUser(); return !!u && u.role === 'admin' && u.active !== false; };
+const fbIsModerator = () => { const u = fbUser(); return !!u && u.role === 'moderator' && u.active !== false; };
 let memberGen = 0;
 const attachMember = async on => {
   memberGen++; memberUnsubs.forEach(u => u()); memberUnsubs = [];
   if (!on) {
     attachNotificationListeners(false);
     MEMBER_COLS.forEach(n => dropCol(n));
-    ['memberMessages', 'memberApplications', 'postAudits', 'contactMessages', 'contactUnread'].forEach(dropCol);
+    ['memberMessages', 'memberApplications', 'speciesRequestsPending', 'postAudits', 'contactMessages', 'contactUnread'].forEach(dropCol);
     C.memberMessages = {}; C.memberApplications = {};
     return;
   }
@@ -3201,6 +3220,9 @@ const ensureMemberMessages = () => {
 };
 const ensureAdminRequests = () => fbIsAdmin()
   ? Promise.all(['eventRequests', 'speciesRequests', 'requestPhotos', 'memberApplications'].map(name => ensureCol(name)))
+  : Promise.resolve();
+const ensureModeratorRequests = () => fbIsModerator()
+  ? Promise.all([ensureCol('eventRequests'), ensureCol('speciesRequestsPending', query(fsCol(fdb, 'speciesRequests'), where('status', '==', 'pending')))])
   : Promise.resolve();
 const ensureAdminMessages = () => fbIsAdmin()
   ? ensureCol('contactMessages')
@@ -3287,7 +3309,7 @@ const fbRead = k => {
 const fbWriteQuiet = (k, v, options = {}) => {
   switch (k) {
     case 'ajing-users': return syncCol('users', (v || []).filter(u => u.uid).map(u => [u.uid, {
-      username: u.username, role: u.role === 'admin' ? 'admin' : 'member', active: u.active !== false,
+      username: u.username, role: ['admin', 'moderator'].includes(u.role) ? u.role : 'member', active: u.active !== false,
       seasonChampion: !!u.seasonChampion, goldHooks: Math.max(0, Number(u.goldHooks) || 0),
       championshipCrowns: Array.isArray(u.championshipCrowns) ? [...new Set(u.championshipCrowns.filter(x => typeof x === 'string'))] : [] }]), fbIsAdmin());
     case 'ajing-species': {
@@ -3306,7 +3328,10 @@ const fbWriteQuiet = (k, v, options = {}) => {
       const previousSpeciesConfig = C.config.speciesList || {};
       const lastImport = options.lastImport || previousSpeciesConfig.lastImport || null;
       const baselineVersion = options.baselineVersion || previousSpeciesConfig.baselineVersion || null;
-      const nextSpeciesList = { list, updated: Date.now(), ...(lastImport ? { lastImport: clean(lastImport) } : {}), ...(baselineVersion ? { baselineVersion } : {}) };
+      const masterBaseline = options.keepMasterBaseline
+        ? (Array.isArray(previousSpeciesConfig.masterBaseline) ? clean(previousSpeciesConfig.masterBaseline) : SPECIES_DEFAULT.map(clean))
+        : clean(list);
+      const nextSpeciesList = { list, masterBaseline, updated: Date.now(), ...(lastImport ? { lastImport: clean(lastImport) } : {}), ...(baselineVersion ? { baselineVersion } : {}) };
       C.config = { ...C.config, speciesList: nextSpeciesList };
       const write = speciesWriteQueue.catch(() => {}).then(() => setDoc(fsDoc(fdb, 'config', 'speciesList'), nextSpeciesList));
       speciesWriteQueue = write;
@@ -3571,8 +3596,65 @@ const fb = {
   read: fbRead, write: fbWrite, writeQuiet: fbWriteQuiet,
   postsDB, kvDB, setBlob, memberMessagesDB, galleryDB,
   createSpeciesRequest,
+  moderatorApproveSpeciesRequest: async request => {
+    if (!fbIsModerator()) throw { code: 'permission-denied' };
+    const current = C.speciesRequestsPending[request.id] || C.speciesRequests[request.id];
+    if (!current || current.status !== 'pending') throw { code: 'not-found' };
+    const list = fbRead('ajing-species').map(clean), entry = { id: request.speciesId, name: current.name, sci: current.sci || '', points: current.points, habitat: current.habitat };
+    const normName = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (list.some(s => s.id === entry.id || normName(s.name) === normName(entry.name))) throw { code: 'already-exists' };
+    list.push(entry);
+    const now = Date.now(), approved = { ...clean(current), status: 'approved', speciesId: entry.id, finalPoints: entry.points, reason: '', reviewed: now, reviewer: fbUser()?.username || '' };
+    const previous = C.config.speciesList || {}, next = { ...clean(previous), list, masterBaseline: clean(list), updated: now, moderationApproval: { requestId: current.id, speciesId: entry.id, reviewer: approved.reviewer, reviewed: now } };
+    const batch = writeBatch(fdb);
+    batch.set(fsDoc(fdb, 'config', 'speciesList'), next);
+    batch.set(fsDoc(fdb, 'speciesRequests', current.id), approved);
+    await batch.commit();
+    C.config = { ...C.config, speciesList: next }; C.speciesRequests = { ...C.speciesRequests, [current.id]: approved };
+    const pendingRequests = { ...C.speciesRequestsPending }; delete pendingRequests[current.id]; C.speciesRequestsPending = pendingRequests;
+    if (fbHooks.refresh) fbHooks.refresh('species');
+  },
+  moderatorRejectSpeciesRequest: async requestId => {
+    if (!fbIsModerator()) throw { code: 'permission-denied' };
+    const current = C.speciesRequestsPending[requestId] || C.speciesRequests[requestId];
+    if (!current || current.status !== 'pending') throw { code: 'not-found' };
+    const reviewed = Date.now(), reviewer = fbUser()?.username || '';
+    const next = { ...clean(current), status: 'rejected', reason: 'Recusada pela moderação.', reviewed, reviewer };
+    await updateDoc(fsDoc(fdb, 'speciesRequests', requestId), { status: next.status, reason: next.reason, reviewed, reviewer });
+    C.speciesRequests = { ...C.speciesRequests, [requestId]: next };
+    const pendingRequests = { ...C.speciesRequestsPending }; delete pendingRequests[requestId]; C.speciesRequestsPending = pendingRequests;
+  },
+  moderatorCorrectPostSpecies: async (postId, species) => {
+    if (!fbIsModerator()) throw { code: 'permission-denied' };
+    const post = C.posts[postId];
+    if (!post || post.user === fbUser()?.username) throw { code: 'not-found' };
+    const target = { speciesId: species.id, speciesName: species.name, points: species.points, pointsOverride: deleteField() };
+    await updateDoc(fsDoc(fdb, 'posts', postId), target);
+    const next = { ...post, speciesId: target.speciesId, speciesName: target.speciesName, points: target.points };
+    delete next.pointsOverride;
+    C.posts = { ...C.posts, [postId]: next };
+  },
+  moderatorDecideEventRequest: async (championshipId, requestId, approvedStatus) => {
+    if (!fbIsModerator()) throw { code: 'permission-denied' };
+    const championship = C.championships[championshipId], request = C.eventRequests[requestId];
+    if (!championship || !request || request.champId !== championshipId || request.user === fbUser()?.username) throw { code: 'not-found' };
+    const status = approvedStatus ? 'approved' : 'rejected', reviewed = Date.now(), reviewer = fbUser()?.username || '';
+    const next = clean(championship), registrations = Array.isArray(next.registrations) ? [...next.registrations] : [];
+    if (approvedStatus && !registrations.includes(request.user)) registrations.push(request.user);
+    const historyItem = clean(request); delete historyItem.champId;
+    next.registrationHistory = [...(Array.isArray(next.registrationHistory) ? next.registrationHistory : []), { ...historyItem, status, reviewed, reviewer }];
+    next.registrations = registrations;
+    next.moderationDecision = { requestId, user: request.user, status, reviewed, reviewer };
+    const batch = writeBatch(fdb);
+    batch.delete(fsDoc(fdb, 'eventRequests', requestId));
+    batch.set(fsDoc(fdb, 'championships', championshipId), next);
+    await batch.commit();
+    C.championships = { ...C.championships, [championshipId]: next };
+    const requests = { ...C.eventRequests }; delete requests[requestId]; C.eventRequests = requests;
+  },
   user: fbUser, authUid: () => authUid,
   memberApplications: () => clean(C.memberApplications || {}),
+  moderatorSpeciesRequests: () => Object.values(C.speciesRequestsPending || {}).map(clean),
   config: id => C.config[id] ? clean(C.config[id]) : null,
   siteContentItems: () => Object.values(C.siteContentItems || {}).map(clean).sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))),
   saveSiteContentItem: async item => { if (!fbIsAdmin()) throw { code: 'permission-denied' }; const value = clean(item); await setDoc(fsDoc(fdb, 'siteContentItems', value.id), value); C.siteContentItems = { ...C.siteContentItems, [value.id]: value }; },
@@ -3738,6 +3820,7 @@ const fb = {
   scheduleDeferred,
   ensureMemberMessages,
   ensureAdminRequests,
+  ensureModeratorRequests,
   ensureAdminMessages,
   notificationCounts: () => ({ ...notificationCounts }),
   setNotificationHandler: fn => { fbHooks.notifications = fn; if (fn) fn({ ...notificationCounts }); },
@@ -3882,6 +3965,8 @@ startupDone = true;
   const currentUser = () => { const u = fb.user(); return u && u.active !== false ? u.username : null; };
   const currentRole = () => (getUsers().find(u => u.username === currentUser()) || {}).role || 'member';
   const isAdmin = () => currentRole() === 'admin';
+  const isModerator = () => currentRole() === 'moderator';
+  const canModerate = () => isAdmin() || isModerator();
 
   // Espécies pré-cadastradas (editáveis pelo administrador)
   const SEED_POINTS = { 'Carapau': 10, 'Xixarro': 10, 'Robalo-peva': 30, 'Peixe-espada': 20 };
@@ -4116,6 +4201,9 @@ startupDone = true;
     home.hidden = true; membersPage.hidden = false;
     document.querySelectorAll('.admin-only').forEach(el => el.hidden = !isAdmin());
     document.querySelectorAll('.member-only').forEach(el => el.hidden = isAdmin());
+    document.querySelectorAll('.admin-or-moderator').forEach(el => el.hidden = !canModerate());
+    document.querySelectorAll('.moderator-only').forEach(el => el.hidden = !isModerator());
+    $('adminTabLabel').textContent = isModerator() ? 'Moderação' : 'Administração';
     updateUserChip(); renderAll();
     // Reaplica a aba atual: além dos painéis, ela decide se o botão de postar aparece
     showTab(initialTab || store.get('ajing-member-tab', true) || 'social');
@@ -4416,12 +4504,13 @@ startupDone = true;
   // Voltar: só o gesto/botão nativo do aparelho (o site não tem gesto próprio).
 
   // Papel (administrador/membro) e nome da última sessão: a base da abertura já mostra seu nome e a aba Administração
-  const rememberSession = () => { try { const u = currentUser(); if (!u) return; localStorage.setItem('ajing-session-role', isAdmin() ? 'admin' : 'member'); localStorage.setItem('ajing-session-name', displayName(u) || ''); } catch (_) {} };
+  const rememberSession = () => { try { const u = currentUser(); if (!u) return; localStorage.setItem('ajing-session-role', isAdmin() ? 'admin' : isModerator() ? 'moderator' : 'member'); localStorage.setItem('ajing-session-name', displayName(u) || ''); } catch (_) {} };
   const forgetSession = () => { try { localStorage.removeItem('ajing-session-role'); localStorage.removeItem('ajing-session-name'); } catch (_) {} };
   const showTab = name => {
-    if (name === 'admin' && !isAdmin()) name = 'social';
+    if (name === 'admin' && !canModerate()) name = 'social';
     if (name === 'members') requestAnimationFrame(() => { try { fitMemberCards(); } catch (_) {} });
     if (name === 'admin' && isAdmin() && (store.get('ajing-admin-sec', true) || 'carousel') === 'requests') { fb.ensureDeferred(); fb.ensure('postAudits'); }
+    if (name === 'admin' && isModerator()) { fb.ensure('posts').then(async () => { await loadPosts(); renderModeratorTools(); }).catch(() => {}); }
     if (name === 'social' && currentUser()) fb.scheduleDeferred();
     if (name === 'events' && currentUser()) {
       Promise.all([fb.ensure('banners'), isAdmin() ? fb.ensure('eventRequests') : fb.ensureOwn('eventRequests', 'user', currentUser())])
@@ -4436,12 +4525,18 @@ startupDone = true;
       fb.ensureAdminRequests().then(renderRequests).catch(() => {});
     }
     document.querySelectorAll('.admin-only').forEach(el => el.hidden = !isAdmin());
+    document.querySelectorAll('.admin-or-moderator').forEach(el => el.hidden = !canModerate());
+    document.querySelectorAll('.moderator-only').forEach(el => el.hidden = !isModerator());
+    $('adminTabLabel').textContent = isModerator() ? 'Moderação' : 'Administração';
+    $('adminPanelTitle').textContent = isModerator() ? 'Moderação' : 'Administração';
+    $('adminPanelDescription').textContent = isModerator() ? 'Corrija espécies de publicações, analise inscrições e avalie novas espécies.' : 'Gerencie o conteúdo do site e o acesso da comunidade.';
     tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
     panels.forEach(p => p.hidden = p.dataset.panel !== name);
     if (!membersPage.hidden && lazyPanels[name]) flushLazy(name);
     store.set('ajing-member-tab', name, true);
     $('newPostBtn').hidden = name !== 'social' || membersPage.hidden || !currentUser();
     $('feedSearchToggle').hidden = name !== 'social' || membersPage.hidden;
+    if (name === 'admin' && isModerator()) showAdminSec('moderation');
     if (name === 'admin' && isAdmin() && requestsStale && (store.get('ajing-admin-sec', true) || 'carousel') === 'requests') requestAnimationFrame(() => renderRequests());
     if (name === 'events' || name === 'admin') renderEvents();
   };
@@ -4874,7 +4969,7 @@ startupDone = true;
   const editBtn = id => postActionBtn(id, 'edit', 'Editar publicação', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>');
   // compact = cartão da grade; sem compact = publicação completa (janela)
   const postHTML = (p, compact, withPortfolioControl = false) => {
-    const me = currentUser(), canManage = !compact && !!me && p.user === me, name = displayName(p.user);
+    const me = currentUser(), canEditOwn = !compact && !!me && p.user === me, canDelete = !compact && !!me && (p.user === me || isAdmin()), name = displayName(p.user);
     const photo = safeImageSrc(p.photo);
     const likes = Array.isArray(p.likes) ? [...new Set(p.likes)] : [], liked = !!me && likes.includes(me);
     const alt = `Captura de ${esc(p.speciesName)}${p.place ? ' em ' + esc(p.place) : ''}`;
@@ -4891,7 +4986,7 @@ startupDone = true;
           ${miniCard(p.user, compact ? 'sm' : '')}
           <div class="who"><b>${esc(name)}</b>${p.place ? `<small>${pinIcon}${esc(p.place)}</small>` : ''}</div>
           <span class="post-time">${time}</span>
-          ${canManage ? `<div class="post-owner-actions">${editBtn(p.id)}${delBtn(p.id)}</div>` : ''}
+          ${canEditOwn || canDelete ? `<div class="post-owner-actions">${canEditOwn ? editBtn(p.id) : ''}${canDelete ? delBtn(p.id) : ''}</div>` : ''}
         </header>
         ${compact
           ? `<div class="post-media-wrap"><button class="post-photo" type="button" data-open-post="${esc(p.id)}" aria-label="Abrir publicação de ${esc(name)}: ${esc(p.speciesName)}${isPostScored(p) ? ', ' + ptsLabel(postPoints(p)) : ''}"><img ${postImgAttrs(p, 'thumb')} alt="${alt}" loading="lazy">${isPostScored(p) ? `<span class="post-points-badge${catchNote(p) ? ' reduced' : ''}" aria-hidden="true">+${ptsLabel(postPoints(p))}${catchNote(p) ? ` · ${Math.round(catchInfo(p).factor * 100)}%` : ''}</span>` : ''}</button>${likeButton}</div>`
@@ -5144,9 +5239,9 @@ startupDone = true;
     if (e.target === postView) return closePostView();
     const action = e.target.closest('[data-post-action]'); if (!action) return;
     const post = posts.find(p => p.id === action.dataset.postId);
-    if (!post || post.user !== currentUser()) return;
-    if (action.dataset.postAction === 'edit') { openPostEdit(post.id); return; }
-    if (!(await askConfirm('Excluir esta publicação?', { danger: true, confirmText: 'Excluir' }))) return;
+    if (!post || (post.user !== currentUser() && !isAdmin())) return;
+    if (action.dataset.postAction === 'edit') { if (post.user === currentUser()) openPostEdit(post.id); return; }
+    if (!(await askConfirm(`Excluir a publicação de ${displayName(post.user)}?`, { danger: true, confirmText: 'Excluir' }))) return;
     // Como no Instagram: fecha na hora, o cartão sai do feed e a linha fina mostra a exclusão em andamento
     closePostView();
     const cards = [...document.querySelectorAll(`[data-open-post="${CSS.escape(post.id)}"]`)].map(b => b.closest('.post')).filter(Boolean);
@@ -6292,9 +6387,60 @@ startupDone = true;
     $('partnerCancelEdit').hidden = true; $('partnerLogoHint').textContent = 'Tamanho recomendado: 600 × 400 px (3:2), logo com fundo branco ou transparente. JPG, PNG ou WebP.'; $('partnerError').textContent = '';
   });
 
+  const moderatorNorm = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const renderModeratorTools = () => {
+    if (!isModerator() || membersPage.hidden || currentTabName() !== 'admin') return;
+    const query = moderatorNorm($('moderatorPostSearch').value), postHost = $('moderatorPostSpeciesList');
+    const candidates = posts.filter(p => p.user !== currentUser()).filter(p => !query || moderatorNorm(`${displayName(p.user)} ${p.user} ${p.speciesName}`).includes(query)).slice(0, 40);
+    postHost.innerHTML = candidates.length ? candidates.map(p => `<li class="moderator-post-row" data-moderator-post="${esc(p.id)}"><span class="grow"><b>${esc(displayName(p.user))}</b><small>${esc(p.speciesName || 'Espécie não informada')} · ${esc(p.place || 'Local não informado')}</small></span><label class="feed-search moderator-species-search"><input type="search" data-moderator-species-search placeholder="Buscar espécie" aria-label="Buscar espécie para ${esc(displayName(p.user))}"></label><select data-moderator-species-choice aria-label="Escolher espécie" disabled><option value="">Busque uma espécie…</option></select><button class="btn btn-primary" type="button" data-moderator-species-save disabled>Salvar</button></li>`).join('') : '<li class="empty-row">Nenhuma publicação de outro membro encontrada.</li>';
+    $('moderatorPostSpeciesCount').textContent = candidates.length === 40 ? 'Mostrando até 40 publicações. Refine a busca para encontrar outras.' : `${candidates.length} publicação(ões)`;
+    const eventRows = getChamps().flatMap(c => (Array.isArray(c.registrationRequests) ? c.registrationRequests : []).filter(r => r.user !== currentUser()).map(r => ({ ...r, championshipId: c.id, championshipName: c.name }))).sort((a,b)=>(a.created||0)-(b.created||0));
+    $('moderatorEventRequests').innerHTML = eventRows.length ? eventRows.map(r => `<li data-moderator-event="${esc(r.id)}" data-champ="${esc(r.championshipId)}"><span class="grow"><b>${esc(displayName(r.user))}</b><small>${esc(r.championshipName || 'Campeonato')} · ${fmtShort(r.created)}</small></span><button class="btn btn-primary" type="button" data-moderator-event-act="approve">Aprovar</button><button class="btn btn-danger" type="button" data-moderator-event-act="reject">Recusar</button></li>`).join('') : '<li class="empty-row">Nenhuma inscrição aguardando análise.</li>';
+    const requests = fb.moderatorSpeciesRequests().filter(r => r.status === 'pending' && r.user !== currentUser()).sort((a,b)=>(a.created||0)-(b.created||0));
+    $('moderatorSpeciesRequests').innerHTML = requests.length ? requests.map(r => `<li data-moderator-species-request="${esc(r.id)}"><span class="grow"><b>${esc(r.name)}</b>${r.sci ? ` <i>${esc(r.sci)}</i>` : ''}<small>Solicitada por ${esc(displayName(r.user))} · ${habitatChip(r.habitat)} · ${ptsLabel(r.points)}</small></span><button class="btn btn-primary" type="button" data-moderator-request-act="approve">Aprovar</button><button class="btn btn-danger" type="button" data-moderator-request-act="reject">Recusar</button></li>`).join('') : '<li class="empty-row">Nenhuma espécie aguardando análise.</li>';
+  };
+  $('moderatorPostSearch').addEventListener('input', renderModeratorTools);
+  $('moderatorPostSpeciesList').addEventListener('input', e => {
+    const input = e.target.closest('[data-moderator-species-search]'); if (!input) return;
+    const row = input.closest('[data-moderator-post]'), select = row.querySelector('[data-moderator-species-choice]'), q = moderatorNorm(input.value);
+    const post = posts.find(p => p.id === row.dataset.moderatorPost);
+    const matches = q.length < 2 ? [] : getSpecies().filter(s => s.id !== post?.speciesId && moderatorNorm(`${s.name} ${s.sci || ''}`).includes(q)).slice(0, 20);
+    select.innerHTML = `<option value="">${matches.length ? 'Escolha a espécie…' : q.length < 2 ? 'Digite ao menos 2 letras…' : 'Nenhuma espécie encontrada'}</option>` + matches.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.sci ? ` · ${esc(s.sci)}` : ''} · ${esc(s.points)} pts</option>`).join('');
+    select.disabled = !matches.length; row.querySelector('[data-moderator-species-save]').disabled = true;
+  });
+  $('moderatorPostSpeciesList').addEventListener('change', e => { const select = e.target.closest('[data-moderator-species-choice]'); if (select) select.closest('[data-moderator-post]').querySelector('[data-moderator-species-save]').disabled = !select.value; });
+  $('moderatorPostSpeciesList').addEventListener('click', async e => {
+    const button = e.target.closest('[data-moderator-species-save]'); if (!button || !isModerator()) return;
+    const row = button.closest('[data-moderator-post]'), post = posts.find(p => p.id === row.dataset.moderatorPost), species = getSpecies().find(s => s.id === row.querySelector('[data-moderator-species-choice]').value);
+    if (!post || post.user === currentUser() || !species) return;
+    button.disabled = true; $('moderatorError').textContent = '';
+    try { await fb.moderatorCorrectPostSpecies(post.id, species); await loadPosts(); renderModeratorTools(); $('moderatorSaved').textContent = `Espécie da publicação de ${displayName(post.user)} corrigida.`; renderFeed(); renderRanking(); }
+    catch (_) { $('moderatorError').textContent = 'Não foi possível corrigir a espécie. Verifique as regras publicadas.'; button.disabled = false; }
+  });
+  $('moderatorEventRequests').addEventListener('click', async e => {
+    const button = e.target.closest('[data-moderator-event-act]'); if (!button || !isModerator()) return;
+    const row = button.closest('[data-moderator-event]'), approved = button.dataset.moderatorEventAct === 'approve', c = getChamps().find(x => x.id === row.dataset.champ), request = (c?.registrationRequests || []).find(x => x.id === row.dataset.moderatorEvent);
+    if (!request || request.user === currentUser()) return;
+    if (!approved && !(await askConfirm(`Recusar a inscrição de ${displayName(request.user)} em ${c.name}?`, { danger: true, confirmText: 'Recusar' }))) return;
+    button.disabled = true; $('moderatorError').textContent = '';
+    try { await fb.moderatorDecideEventRequest(c.id, request.id, approved); $('moderatorSaved').textContent = approved ? 'Inscrição aprovada.' : 'Inscrição recusada.'; renderModeratorTools(); renderEvents(); }
+    catch (_) { $('moderatorError').textContent = 'Não foi possível registrar a decisão. Confira se as regras do Firestore foram publicadas.'; button.disabled = false; }
+  });
+  $('moderatorSpeciesRequests').addEventListener('click', async e => {
+    const button = e.target.closest('[data-moderator-request-act]'); if (!button || !isModerator()) return;
+    const row = button.closest('[data-moderator-species-request]'), request = fb.moderatorSpeciesRequests().find(r => r.id === row.dataset.moderatorSpeciesRequest);
+    if (!request || request.status !== 'pending' || request.user === currentUser()) return;
+    const approved = button.dataset.moderatorRequestAct === 'approve';
+    if (!approved && !(await askConfirm(`Recusar o cadastro de ${request.name}?`, { danger: true, confirmText: 'Recusar' }))) return;
+    button.disabled = true; $('moderatorError').textContent = '';
+    try { if (approved) await fb.moderatorApproveSpeciesRequest({ id: request.id, speciesId: uid() }); else await fb.moderatorRejectSpeciesRequest(request.id); $('moderatorSaved').textContent = approved ? `Espécie ${request.name} aprovada e adicionada ao catálogo.` : `Solicitação de ${request.name} recusada.`; renderModeratorTools(); renderSpeciesSelect(); renderFeed(); }
+    catch (err) { $('moderatorError').textContent = err?.code === 'already-exists' ? 'Essa espécie já existe no catálogo; solicitação não aprovada.' : 'Não foi possível registrar a decisão. Confira se as regras do Firestore foram publicadas.'; button.disabled = false; }
+  });
   const showAdminSec = sec => {
-    if (!['requests', 'award', 'rank-award', 'levels', 'carousel', 'site-content', 'partners', 'species', 'users'].includes(sec)) sec = 'carousel';
-    document.querySelectorAll('[data-admin-sec]').forEach(b => b.setAttribute('aria-current', String(b.dataset.adminSec === sec)));
+    if (isModerator()) sec = 'moderation';
+    if (!['requests', 'award', 'rank-award', 'levels', 'carousel', 'site-content', 'partners', 'species', 'users', 'moderation'].includes(sec)) sec = 'carousel';
+    if (sec === 'moderation' && !isModerator()) sec = 'carousel';
+    document.querySelectorAll('[data-admin-sec]').forEach(b => { b.hidden = isModerator() && b.dataset.adminSec !== 'moderation' || b.classList.contains('moderator-only') && !isModerator(); b.setAttribute('aria-current', String(b.dataset.adminSec === sec)); });
     document.querySelectorAll('[data-admin-panel]').forEach(p => p.hidden = p.dataset.adminPanel !== sec);
     store.set('ajing-admin-sec', sec, true);
     if (sec === 'requests' && isAdmin() && !membersPage.hidden) {
@@ -6303,6 +6449,7 @@ startupDone = true;
       fb.ensureAdminRequests().then(() => { if (requestsStale) renderRequests(); }).catch(() => {});
     }
     if (sec === 'award') { if (isAdmin() && !membersPage.hidden) fb.ensureDeferred(); renderAward(); }
+    if (sec === 'moderation' && isModerator() && !membersPage.hidden) fb.ensureModeratorRequests().then(renderModeratorTools).catch(() => { $('moderatorError').textContent = 'Não foi possível carregar as filas de moderação.'; });
   };
   document.querySelectorAll('[data-admin-sec]').forEach(b => b.addEventListener('click', () => showAdminSec(b.dataset.adminSec)));
   const delIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
@@ -6325,7 +6472,8 @@ startupDone = true;
     const ub = (act, u, label, path, cls) => `<button class="post-del ${cls || ''}" type="button" data-user-act="${act}" data-user="${esc(u)}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg></button>`;
     $('userAdminList').innerHTML = getUsers().map(u => { const self = u.username === me, off = u.active === false;
       const hookCount = Math.max(0, Number(u.goldHooks) || 0);
-      return `<li class="${off ? 'off' : ''}"><span class="grow"><b>${esc(u.username)}</b> <span class="muted">${self ? '(você)' : ''}</span></span>${hookCount ? `<span class="user-hook-count" title="${hooksLabel(hookCount)}">${hookCount} ${hookCount === 1 ? 'anzol' : 'anzóis'}</span>` : ''}${off ? '<span class="status-badge">Desativado</span>' : ''}<span class="role-badge ${u.role === 'admin' ? 'admin' : ''}">${u.role === 'admin' ? 'Administrador' : 'Membro'}</span>${ub('crown', u.username, u.seasonChampion ? 'Remover coroa de campeão da temporada' : 'Definir como campeão da temporada', ui.crown, 'crown-btn' + (u.seasonChampion ? ' crown-active' : ''))}${ub('hook', u.username, 'Adicionar uma insígnia de anzol dourado', ui.hook, 'crown-btn')}${ub('reset', u.username, 'Enviar link de redefinição de senha para ' + u.username, ui.key)}${ub('edit', u.username, 'Editar usuário ' + u.username, ui.edit)}${self ? '' : ub('toggle', u.username, (off ? 'Reativar ' : 'Desativar ') + u.username, ui.off) + ub('delete', u.username, 'Excluir ' + u.username, ui.del)}</li>`; }).join('');
+      const roleLabel = u.role === 'admin' ? 'Administrador' : u.role === 'moderator' ? 'Moderador' : 'Membro';
+      return `<li class="${off ? 'off' : ''}"><span class="grow"><b>${esc(u.username)}</b> <span class="muted">${self ? '(você)' : ''}</span></span>${hookCount ? `<span class="user-hook-count" title="${hooksLabel(hookCount)}">${hookCount} ${hookCount === 1 ? 'anzol' : 'anzóis'}</span>` : ''}${off ? '<span class="status-badge">Desativado</span>' : ''}<span class="role-badge ${u.role === 'admin' ? 'admin' : u.role === 'moderator' ? 'moderator' : ''}">${roleLabel}</span>${ub('crown', u.username, u.seasonChampion ? 'Remover coroa de campeão da temporada' : 'Definir como campeão da temporada', ui.crown, 'crown-btn' + (u.seasonChampion ? ' crown-active' : ''))}${ub('hook', u.username, 'Adicionar uma insígnia de anzol dourado', ui.hook, 'crown-btn')}${ub('reset', u.username, 'Enviar link de redefinição de senha para ' + u.username, ui.key)}${ub('edit', u.username, 'Editar usuário ' + u.username, ui.edit)}${self ? '' : ub('toggle', u.username, (off ? 'Reativar ' : 'Desativar ') + u.username, ui.off) + ub('delete', u.username, 'Excluir ' + u.username, ui.del)}</li>`; }).join('');
     renderLevelsAdminForm();
   };
   let editingSpeciesId = null;
@@ -6385,7 +6533,8 @@ startupDone = true;
     const btn = e.currentTarget, saved = $('speciesSaved');
     btn.disabled = true; $('speciesError').textContent = ''; saved.textContent = 'Restaurando a lista padrão…';
     try {
-      const rows = SPECIES_DEFAULT.map(clean);
+      const savedBaseline = fb.config('speciesList')?.masterBaseline;
+      const rows = (Array.isArray(savedBaseline) && savedBaseline.length ? savedBaseline : SPECIES_DEFAULT).map(clean);
       const unique = new Map();
       rows.forEach(s => {
         const name = String(s?.name || '').trim().replace(/\s+/g, ' '), key = normKey(name);
@@ -6421,7 +6570,7 @@ startupDone = true;
     const current = getSpecies(), btn = $('spClearDo'); btn.disabled = true; err.textContent = '';
     try {
       // Limpa somente o catálogo ativo. A última importação continua guardada em speciesList.lastImport.
-      await fb.writeQuiet('ajing-species', [], { allowOrphans: true });
+      await fb.writeQuiet('ajing-species', [], { allowOrphans: true, keepMasterBaseline: true });
       $('spClearPanel').hidden = true; $('speciesError').textContent = '';
       $('speciesSaved').textContent = `Lista limpa: ${fmtNum(current.length)} ${current.length === 1 ? 'espécie removida' : 'espécies removidas'}. A lista padrão fixa continua disponível em “Recuperar espécies”.`;
       renderAll();
