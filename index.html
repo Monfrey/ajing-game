@@ -501,6 +501,7 @@ select{font:inherit;color:inherit}
 .post-owner-actions .post-owner-action{width:24px;height:24px}
 .post-owner-actions [data-post-action="edit"]:hover{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
 .post-del:hover{background:var(--surface-2);color:var(--danger)}
+.post-owner-actions [data-post-action="edit-species"]:hover{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
 .post-del svg{width:15px;height:15px}
 .post-del.crown-btn{color:#967000}
 .post-del.crown-btn:hover{background:color-mix(in srgb,#f7c81e 18%,transparent);color:#8c5d00}
@@ -1867,6 +1868,7 @@ html.boot-member #membersPage [data-panel="social"][hidden]{display:block!import
 .post-view .post:not(.compact) .post-owner-actions .post-owner-action{border:1px solid rgba(255,255,255,.42);background:rgba(0,0,0,.48);color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .post-view .post:not(.compact) .post-owner-actions [data-post-action="edit"]:hover{background:rgba(0,112,145,.9);color:#fff}
 .post-view .post:not(.compact) .post-owner-actions [data-post-action="delete"]:hover{background:rgba(174,31,43,.92);color:#fff}
+.post-view .post:not(.compact) .post-owner-actions [data-post-action="edit-species"]:hover{background:rgba(0,112,145,.9);color:#fff}
 .post-view .post:not(.compact) .post-body{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 12px 10px;margin:0}
 .post-view .post:not(.compact) .post-body>*{margin:0}
 .post-view .post:not(.compact) .pb-row,.post-view .post:not(.compact) .post-meta-row{display:inline-flex;align-items:center;gap:8px;order:1}
@@ -1890,6 +1892,10 @@ html.boot-member #membersPage [data-panel="social"][hidden]{display:block!import
 .post.compact .post-head .who small{color:rgba(255,255,255,.9);font-size:.68rem;text-shadow:0 1px 2px rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .post.compact .post-head .who small svg{stroke:currentColor;color:#fff}
 .post.compact .post-head .post-time{margin-left:auto;flex:none;font-size:.66rem;color:rgba(255,255,255,.9);text-shadow:0 1px 2px rgba(0,0,0,.45);line-height:1.6}
+.post.compact .post-owner-actions{position:relative;z-index:4;margin-left:2px}
+.post.compact .post-owner-actions .post-owner-action{width:25px;height:25px;border:1px solid rgba(255,255,255,.5);border-radius:50%;background:rgba(0,0,0,.5);color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6));-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.post.compact .post-owner-actions [data-post-action="delete"]:hover{background:rgba(174,31,43,.92);color:#fff}
+.post.compact .post-owner-actions [data-post-action="edit-species"]:hover{background:rgba(0,112,145,.9);color:#fff}
 .post.compact .post-owner-actions .icon-btn{background:rgba(0,0,0,.3);border-color:transparent;color:#fff}
 .post.compact .post-body{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:6px 8px;margin:0}
 .post.compact .post-body>*{margin:0}
@@ -2939,6 +2945,19 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
   <div class="post-view-box" role="dialog" aria-modal="true" aria-label="Publicações">
     <div class="pv-bar"><b>Publicações</b><button class="icon-btn" id="postViewClose" type="button" aria-label="Fechar publicações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div id="postViewBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="postSpeciesEditModal" aria-hidden="true">
+  <div class="modal-card post-species-edit-card" role="dialog" aria-modal="true" aria-labelledby="postSpeciesEditTitle">
+    <div class="modal-head"><strong id="postSpeciesEditTitle">Corrigir espécie</strong><button class="icon-btn" id="postSpeciesEditClose" type="button" aria-label="Fechar edição de espécie"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <form class="modal-body form" id="postSpeciesEditForm">
+      <p id="postSpeciesEditMember"></p>
+      <div class="field"><label for="postSpeciesEditSearch">Buscar espécie</label><input id="postSpeciesEditSearch" type="search" autocomplete="off" placeholder="Digite o nome popular ou científico"></div>
+      <div class="field"><label for="postSpeciesEditChoice">Espécie</label><select id="postSpeciesEditChoice" required><option value="">Digite para buscar</option></select></div>
+      <div class="form-error" id="postSpeciesEditError" role="alert"></div>
+      <div class="form-actions"><button class="btn btn-primary" id="postSpeciesEditSave" type="submit" disabled>Salvar espécie</button><button class="btn btn-ghost" id="postSpeciesEditCancel" type="button">Cancelar</button></div>
+    </form>
   </div>
 </div>
 
@@ -4967,9 +4986,11 @@ startupDone = true;
   const postActionBtn = (id, action, label, path) => `<button class="post-del post-owner-action" type="button" data-post-action="${action}" data-post-id="${esc(id)}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg></button>`;
   const delBtn = id => postActionBtn(id, 'delete', 'Excluir publicação', '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>');
   const editBtn = id => postActionBtn(id, 'edit', 'Editar publicação', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>');
+  const editSpeciesBtn = id => postActionBtn(id, 'edit-species', 'Editar espécie', '<path d="M3 12c3.8-5 9.7-5 13.5 0-3.8 5-9.7 5-13.5 0Z"/><path d="m16.5 12 4-3.5v7zM8 12h.01M13.5 19l4.1-4.1 2.5 2.5L16 21.5h-2.5z"/>');
+  const canEditPostSpecies = p => !!currentUser() && (isAdmin() || (isModerator() && p.user !== currentUser()));
   // compact = cartão da grade; sem compact = publicação completa (janela)
   const postHTML = (p, compact, withPortfolioControl = false) => {
-    const me = currentUser(), canEditOwn = !compact && !!me && p.user === me, canDelete = !compact && !!me && (p.user === me || isAdmin()), name = displayName(p.user);
+    const me = currentUser(), canEditOwn = !compact && !!me && p.user === me, canEditSpecies = canEditPostSpecies(p), canDelete = !!me && (isAdmin() || (!compact && p.user === me)), name = displayName(p.user);
     const photo = safeImageSrc(p.photo);
     const likes = Array.isArray(p.likes) ? [...new Set(p.likes)] : [], liked = !!me && likes.includes(me);
     const alt = `Captura de ${esc(p.speciesName)}${p.place ? ' em ' + esc(p.place) : ''}`;
@@ -4986,7 +5007,7 @@ startupDone = true;
           ${miniCard(p.user, compact ? 'sm' : '')}
           <div class="who"><b>${esc(name)}</b>${p.place ? `<small>${pinIcon}${esc(p.place)}</small>` : ''}</div>
           <span class="post-time">${time}</span>
-          ${canEditOwn || canDelete ? `<div class="post-owner-actions">${canEditOwn ? editBtn(p.id) : ''}${canDelete ? delBtn(p.id) : ''}</div>` : ''}
+          ${canEditOwn || canEditSpecies || canDelete ? `<div class="post-owner-actions">${canEditOwn ? editBtn(p.id) : ''}${canEditSpecies ? editSpeciesBtn(p.id) : ''}${canDelete ? delBtn(p.id) : ''}</div>` : ''}
         </header>
         ${compact
           ? `<div class="post-media-wrap"><button class="post-photo" type="button" data-open-post="${esc(p.id)}" aria-label="Abrir publicação de ${esc(name)}: ${esc(p.speciesName)}${isPostScored(p) ? ', ' + ptsLabel(postPoints(p)) : ''}"><img ${postImgAttrs(p, 'thumb')} alt="${alt}" loading="lazy">${isPostScored(p) ? `<span class="post-points-badge${catchNote(p) ? ' reduced' : ''}" aria-hidden="true">+${ptsLabel(postPoints(p))}${catchNote(p) ? ` · ${Math.round(catchInfo(p).factor * 100)}%` : ''}</span>` : ''}</button>${likeButton}</div>`
@@ -5223,12 +5244,72 @@ startupDone = true;
     if (lastInputKeyboard) postViewFocus && postViewFocus.focus && postViewFocus.focus();
     else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   };
+  let postSpeciesEditingId = null;
+  const postSpeciesEditModal = $('postSpeciesEditModal');
+  const closePostSpeciesEditor = () => { postSpeciesEditModal.classList.remove('open'); postSpeciesEditModal.setAttribute('aria-hidden', 'true'); postSpeciesEditingId = null; };
+  const openPostSpeciesEditor = id => {
+    const post = posts.find(p => p.id === id); if (!post || !canEditPostSpecies(post)) return;
+    if (postView.classList.contains('open')) closePostView();
+    postSpeciesEditingId = id;
+    $('postSpeciesEditMember').textContent = `Publicação de ${displayName(post.user)} · espécie atual: ${post.speciesName || 'não informada'}`;
+    $('postSpeciesEditSearch').value = '';
+    $('postSpeciesEditChoice').innerHTML = '<option value="">Digite para buscar</option>';
+    $('postSpeciesEditSave').disabled = true; $('postSpeciesEditError').textContent = '';
+    postSpeciesEditModal.classList.add('open'); postSpeciesEditModal.setAttribute('aria-hidden', 'false');
+    setTimeout(() => $('postSpeciesEditSearch').focus({ preventScroll: true }), 30);
+  };
+  const deletePostAction = async id => {
+    const post = posts.find(p => p.id === id);
+    if (!post || !currentUser() || (post.user !== currentUser() && !isAdmin())) return;
+    if (!(await askConfirm(`Excluir a publicação de ${displayName(post.user)}?`, { danger: true, confirmText: 'Excluir' }))) return;
+    if (postView.classList.contains('open')) closePostView();
+    const cards = [...document.querySelectorAll(`[data-open-post="${CSS.escape(post.id)}"]`)].map(b => b.closest('.post')).filter(Boolean);
+    cards.forEach(c => c.classList.add('is-removing')); topProgress.start();
+    try {
+      await postsDB.del(post.id); await loadPosts(); renderChampion(); renderAll(); topProgress.done();
+      showToast('<div><b>Publicação excluída</b><small>Os pontos dela saíram do total do membro e dos rankings.</small></div>');
+    } catch (_) { topProgress.fail(); cards.forEach(c => c.classList.remove('is-removing')); showToast('<div><b>Não foi possível excluir</b><small>Verifique a conexão e tente novamente.</small></div>'); }
+  };
+  $('postSpeciesEditSearch').addEventListener('input', () => {
+    const q = normalizeFeedSearch($('postSpeciesEditSearch').value), post = posts.find(p => p.id === postSpeciesEditingId);
+    const matches = q.length < 2 ? [] : getSpecies().filter(s => s.id !== post?.speciesId && normalizeFeedSearch(`${s.name} ${s.sci || ''}`).includes(q)).slice(0, 25);
+    $('postSpeciesEditChoice').innerHTML = `<option value="">${matches.length ? 'Escolha a espécie…' : q.length < 2 ? 'Digite ao menos 2 letras…' : 'Nenhuma espécie encontrada'}</option>` + matches.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.sci ? ` · ${esc(s.sci)}` : ''} · ${esc(ptsLabel(s.points))}</option>`).join('');
+    $('postSpeciesEditSave').disabled = true;
+  });
+  $('postSpeciesEditChoice').addEventListener('change', () => { $('postSpeciesEditSave').disabled = !$('postSpeciesEditChoice').value; });
+  $('postSpeciesEditCancel').addEventListener('click', closePostSpeciesEditor);
+  $('postSpeciesEditClose').addEventListener('click', closePostSpeciesEditor);
+  postSpeciesEditModal.addEventListener('click', e => { if (e.target === postSpeciesEditModal) closePostSpeciesEditor(); });
+  $('postSpeciesEditForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const post = posts.find(p => p.id === postSpeciesEditingId), species = getSpecies().find(s => s.id === $('postSpeciesEditChoice').value);
+    if (!post || !canEditPostSpecies(post) || !species) return;
+    const submit = $('postSpeciesEditSave'); submit.disabled = true; $('postSpeciesEditError').textContent = '';
+    try {
+      if (isModerator()) await fb.moderatorCorrectPostSpecies(post.id, species);
+      else {
+        const updated = { ...post, speciesId: species.id, speciesName: species.name, points: species.points }; delete updated.pointsOverride;
+        await postsDB.put(updated);
+      }
+      await loadPosts(); closePostSpeciesEditor(); renderAll(); renderRanking();
+      showToast(`<div><b>Espécie corrigida</b><small>${esc(displayName(post.user))} · ${esc(species.name)}</small></div>`);
+    } catch (_) { $('postSpeciesEditError').textContent = 'Não foi possível salvar. Confira a conexão e as regras do Firestore.'; submit.disabled = false; }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && postSpeciesEditModal.classList.contains('open')) closePostSpeciesEditor(); });
   document.addEventListener('pointerdown', e => {
     const open = e.target.closest && e.target.closest('[data-open-post]'); if (!open) return;
     const p = posts.find(x => x.id === open.dataset.openPost);
     if (p && !p.photo) postsDB.media(p.id, p.photoV || 1, 'full');
   }, { passive: true, capture: true });
   const handlePostListClick = async e => {
+    const action = e.target.closest('[data-post-action]');
+    if (action) {
+      e.preventDefault(); e.stopPropagation();
+      if (action.dataset.postAction === 'edit-species') openPostSpeciesEditor(action.dataset.postId);
+      else if (action.dataset.postAction === 'delete') await deletePostAction(action.dataset.postId);
+      else if (action.dataset.postAction === 'edit') openPostEdit(action.dataset.postId);
+      return;
+    }
     const open = e.target.closest('[data-open-post]'); if (open) { openPostView(open.dataset.openPost, e.currentTarget); return; }
   };
   $('feed').addEventListener('click', handlePostListClick);
@@ -5239,24 +5320,11 @@ startupDone = true;
     if (e.target === postView) return closePostView();
     const action = e.target.closest('[data-post-action]'); if (!action) return;
     const post = posts.find(p => p.id === action.dataset.postId);
-    if (!post || (post.user !== currentUser() && !isAdmin())) return;
+    if (!post) return;
+    if (action.dataset.postAction === 'edit-species') { openPostSpeciesEditor(post.id); return; }
+    if (post.user !== currentUser() && !isAdmin()) return;
     if (action.dataset.postAction === 'edit') { if (post.user === currentUser()) openPostEdit(post.id); return; }
-    if (!(await askConfirm(`Excluir a publicação de ${displayName(post.user)}?`, { danger: true, confirmText: 'Excluir' }))) return;
-    // Como no Instagram: fecha na hora, o cartão sai do feed e a linha fina mostra a exclusão em andamento
-    closePostView();
-    const cards = [...document.querySelectorAll(`[data-open-post="${CSS.escape(post.id)}"]`)].map(b => b.closest('.post')).filter(Boolean);
-    cards.forEach(c => c.classList.add('is-removing'));
-    topProgress.start();
-    try {
-      await postsDB.del(post.id);
-      await loadPosts(); renderChampion(); renderAll();
-      topProgress.done();
-      showToast('<div><b>Publicação excluída</b><small>Os pontos dela saíram do seu total e dos rankings.</small></div>');
-    } catch (_) {
-      topProgress.fail();
-      cards.forEach(c => c.classList.remove('is-removing'));
-      showToast('<div><b>Não foi possível excluir</b><small>Verifique a conexão e tente novamente.</small></div>');
-    }
+    await deletePostAction(post.id);
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && postView.classList.contains('open')) closePostView(); });
   const pendingLikePosts = new Set();
