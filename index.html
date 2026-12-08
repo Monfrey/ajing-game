@@ -2864,7 +2864,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
         <div class="form-error" id="postError" role="alert"></div>
       </div>
       <div class="post-fields" id="postFields" hidden>
-        <div class="field"><label for="postSpeciesSearch">Espécie</label>
+        <div class="field" id="postSpeciesChooser"><label for="postSpeciesSearch">Espécie</label>
           <div class="sp-pick">
             <svg class="sp-pick-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
             <input id="postSpeciesSearch" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="spPickList" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Digite para buscar a espécie">
@@ -2872,6 +2872,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
             <ul class="sp-pick-list" id="spPickList" role="listbox" aria-label="Espécies" hidden></ul>
           </div>
           <select id="postSpecies" required hidden tabindex="-1" aria-hidden="true"></select><span class="hint" id="speciesHint"></span></div>
+        <div class="field" id="postSpeciesReadonly" hidden><label for="postSpeciesReadonlyName">Espécie</label><input id="postSpeciesReadonlyName" type="text" readonly><span class="hint">Somente administradores podem corrigir a espécie de uma publicação.</span></div>
         <div class="field place-field"><label for="postPlace">Local <span class="muted">(município)</span></label><div class="place-combo"><input id="postPlace" maxlength="80" placeholder="Digite o município" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="placeList" aria-expanded="false" required><div class="place-list" id="placeList" role="listbox" hidden></div></div></div>
         <div class="field" id="postSizeField" hidden><label for="postSize">Tamanho do peixe <span class="muted">(cm · opcional)</span></label><input id="postSize" type="text" inputmode="decimal" maxlength="5" placeholder="Ex.: 23,5" autocomplete="off"><span class="hint" id="postSizeHint"></span></div>
         <div class="field"><label for="postCaption">Descrição <span class="muted">(opcional)</span><span class="caption-count-inline" aria-hidden="true"></span></label><textarea id="postCaption" rows="3" maxlength="150" placeholder="Isca, trabalho, condições do dia..."></textarea><span class="hint" id="captionCount">0 / 150</span></div>
@@ -4750,6 +4751,7 @@ startupDone = true;
     $('postNoScore').closest('.post-noscore').hidden = false; $('postMetaNote').hidden = true; $('postImageHint').hidden = !isAdmin();
     postLastFocus = document.activeElement;
     postForm.reset(); setPostImage(''); postError.textContent = '';
+    $('postSpeciesChooser').hidden = false; $('postSpeciesReadonly').hidden = true;
     postFields.hidden = choosePhotoFirst; postForm.classList.toggle('photo-first', choosePhotoFirst);
     // nova publicação: o campo Local começa vazio (a pessoa digita o município da captura)
     postPlace.value = ''; postMunCode = 0; hidePlaceList(); updateCaptionCount(); renderSpeciesSelect(); syncSizeField();
@@ -4909,6 +4911,13 @@ startupDone = true;
   const feedPageSize = () => { const c = feedCols(); return c * Math.floor(15 / c); };
   let feedQuery = '', feedShownCount = feedPageSize();
   const normalizeFeedSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const feedSpeciesSearchMatches = (value, query) => {
+    const terms = normalizeFeedSearch(query).split(/[^a-z0-9]+/).filter(Boolean);
+    const words = normalizeFeedSearch(value).split(/[^a-z0-9]+/).filter(Boolean);
+    return terms.length > 0 && terms.every(term => words.some(word => word.startsWith(term)));
+  };
+  const feedPostMatchesSearch = (post, query) =>
+    [post.user, displayName(post.user)].some(value => normalizeFeedSearch(value).includes(query)) || feedSpeciesSearchMatches(post.speciesName, query);
   const feedRenderCache = new Map();
   /* ===== Fotos das publicações sob demanda =====
      Publicações novas guardam a foto em coleções próprias: a miniatura carrega quando o cartão chega perto da tela
@@ -4983,7 +4992,7 @@ startupDone = true;
   const sameFeedSignature = (a, b) => !!a && a.length === b.length && a.every((value, index) => value === b[index]);
   const renderFeed = () => {
     const query = normalizeFeedSearch(feedQuery);
-    const visiblePosts = query ? posts.filter(p => [p.user, displayName(p.user), p.speciesName].some(value => normalizeFeedSearch(value).includes(query))) : posts;
+    const visiblePosts = query ? posts.filter(p => feedPostMatchesSearch(p, query)) : posts;
     const cols = feedCols(); feedShownCount = Math.ceil(feedShownCount / cols) * cols; // completa a última linha (ex.: ao girar o celular)
     const feed = $('feed'), shown = visiblePosts.slice(0, feedShownCount), pointsByUser = new Map(), shownUsers = new Set(shown.map(p => p.user));
     posts.forEach(p => { if (shownUsers.has(p.user) && isPostScored(p)) pointsByUser.set(p.user, (pointsByUser.get(p.user) || 0) + postPoints(p)); });
@@ -5028,7 +5037,7 @@ startupDone = true;
     feedHasMore = hasMore;
   };
   const loadMoreFeed = () => {
-    const query = normalizeFeedSearch(feedQuery), visiblePosts = query ? posts.filter(p => [p.user, displayName(p.user), p.speciesName].some(value => normalizeFeedSearch(value).includes(query))) : posts;
+    const query = normalizeFeedSearch(feedQuery), visiblePosts = query ? posts.filter(p => feedPostMatchesSearch(p, query)) : posts;
     if (feedShownCount >= visiblePosts.length) return;
     feedShownCount = Math.min(visiblePosts.length, feedShownCount + feedAutoBatch());
     renderFeed();
@@ -5095,6 +5104,8 @@ startupDone = true;
     if (!post || post.user !== currentUser()) return;
     closePostView(); openPostModal(false);
     editingPostId = id;
+    $('postSpeciesChooser').hidden = !isAdmin(); $('postSpeciesReadonly').hidden = isAdmin();
+    $('postSpeciesReadonlyName').textContent = post.speciesName || 'Espécie não informada';
     $('postTitle').textContent = 'Editar publicação'; $('postSubmit').textContent = 'Salvar alterações';
     $('postNoScore').closest('.post-noscore').hidden = true;
     $('postNoScore').checked = post.status === 'unscored';
@@ -5209,7 +5220,8 @@ startupDone = true;
     if (!currentUser()) { closePostModal(); openLogin(); return; }
     if (postImagePending) await postImagePending;
     if (!editingPostId && !postImage) { postError.textContent = 'Adicione a foto da captura.'; dropZone.focus(); return; }
-    const sp = getSpecies().find(s => s.id === postSpecies.value);
+    const editOriginal = editingPostId ? posts.find(p => p.id === editingPostId) : null;
+    const sp = getSpecies().find(s => s.id === postSpecies.value) || (!isAdmin() && editOriginal ? { id: editOriginal.speciesId, name: editOriginal.speciesName, points: postPoints(editOriginal) } : null);
     if (!sp) { postError.textContent = 'Busque e escolha a espécie na lista.'; spPickInput.focus(); return; }
     // município: o escolhido na lista ou, se possível, o reconhecido no texto digitado
     let munCode = postMunCode;
@@ -5232,6 +5244,7 @@ startupDone = true;
         const original = posts.find(p => p.id === job.editId);
         if (!original || original.user !== currentUser()) throw new Error('Publicação não encontrada.');
         const speciesChanged = original.speciesId !== sp.id, photoChanged = !!job.image && !!job.audit && job.image !== (original.photo || job.origPhoto);
+        if (speciesChanged && !isAdmin()) throw new Error('Somente administradores podem alterar a espécie da publicação.');
         const updated = { ...original, place, captureDate, caption: job.caption };
         if (munCode) updated.mun = munCode; else delete updated.mun;
         let media = null;
