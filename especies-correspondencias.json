@@ -1,0 +1,1607 @@
+[
+  {
+    "sourceId": "mwfcz5q2m30e3",
+    "oldName": "Acará",
+    "publications": 1,
+    "targetId": "sp-cf82e138a8f4f5ed",
+    "targetName": "Acará",
+    "scientificName": "Geophagus brasiliensis",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-cf82e138a8f4f5ed",
+        "name": "Acará",
+        "sci": "Geophagus brasiliensis"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q2rb37j",
+    "oldName": "Agulhão",
+    "publications": 1,
+    "targetId": "sp-594bec639b2c8702",
+    "targetName": "Agulhão / Timucu / Acarapindá",
+    "scientificName": "Strongylura timucu",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-594bec639b2c8702",
+        "name": "Agulhão / Timucu / Acarapindá",
+        "sci": "Strongylura timucu"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojw4ir6syp",
+    "oldName": "Amborê-comum/ Amuré",
+    "publications": 2,
+    "targetId": "sp-30a7e26661bf64df",
+    "targetName": "Amuré",
+    "scientificName": "Bathygobius soporator",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-30a7e26661bf64df",
+        "name": "Amuré",
+        "sci": "Bathygobius soporator"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5qf2odrt",
+    "oldName": "Ariocô / Ariocó",
+    "publications": 41,
+    "targetId": "sp-8fe9f52e2124f871",
+    "targetName": "Ariacó / Caranho-verdadeiro / Ciobinha / Siuquira / Ariocô",
+    "scientificName": "Lutjanus synagris",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-8fe9f52e2124f871",
+        "name": "Ariacó / Caranho-verdadeiro / Ciobinha / Siuquira / Ariocô",
+        "sci": "Lutjanus synagris"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q25vqht",
+    "oldName": "Badejo-quadrado / Sirigado",
+    "publications": 1,
+    "targetId": "sp-987aca3a88800fa1",
+    "targetName": "Badejo-quadrado",
+    "scientificName": "Mycteroperca bonaci",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-987aca3a88800fa1",
+        "name": "Badejo-quadrado",
+        "sci": "Mycteroperca bonaci"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwwvfyw9y",
+    "oldName": "Badejo-quadrado / Sirigado",
+    "publications": 3,
+    "targetId": "sp-987aca3a88800fa1",
+    "targetName": "Badejo-quadrado",
+    "scientificName": "Mycteroperca bonaci",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-987aca3a88800fa1",
+        "name": "Badejo-quadrado",
+        "sci": "Mycteroperca bonaci"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q2n9krq",
+    "oldName": "Bagre-amarelo",
+    "publications": 2,
+    "targetId": "sp-edd31e9fcd6defc9",
+    "targetName": "Bagre-amarelo / Bagre-uricica / Uricica",
+    "scientificName": "Cathorops spixii",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-edd31e9fcd6defc9",
+        "name": "Bagre-amarelo / Bagre-uricica / Uricica",
+        "sci": "Cathorops spixii"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q2bckzy",
+    "oldName": "Bagre-bandeira",
+    "publications": 1,
+    "targetId": "sp-845527c8e0b9fb22",
+    "targetName": "Bagre-bandeira",
+    "scientificName": "Bagre marinus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-845527c8e0b9fb22",
+        "name": "Bagre-bandeira",
+        "sci": "Bagre marinus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q2jt0z2",
+    "oldName": "Bagre-branco",
+    "publications": 2,
+    "targetId": "sp-9746ee2acafe92de",
+    "targetName": "Bagre-branco",
+    "scientificName": "Genidens barbus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-9746ee2acafe92de",
+        "name": "Bagre-branco",
+        "sci": "Genidens barbus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q2ky95p",
+    "oldName": "Baiacu-arara",
+    "publications": 3,
+    "targetId": "sp-320eb163b6122387",
+    "targetName": "Baiacu-arara / Baiacu-xaréu / Baiacu-guarajuba",
+    "scientificName": "Lagocephalus laevigatus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-320eb163b6122387",
+        "name": "Baiacu-arara / Baiacu-xaréu / Baiacu-guarajuba",
+        "sci": "Lagocephalus laevigatus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojxg2oqa0x",
+    "oldName": "Baiacu-mirim / Baiacu-areia / Baiacu-panela",
+    "publications": 1,
+    "targetId": "sp-1095407cb3bc7244",
+    "targetName": "Baiacu-areia / Baiacu-panela",
+    "scientificName": "Sphoeroides greeleyi",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-1095407cb3bc7244",
+        "name": "Baiacu-areia / Baiacu-panela",
+        "sci": "Sphoeroides greeleyi"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwgjbg91prop1",
+    "oldName": "Baiacu-pinima",
+    "publications": 13,
+    "targetId": "sp-c2dae4d68309460f",
+    "targetName": "Baiacu-pinima / Baiacu-bucu",
+    "scientificName": "Lagocephalus lagocephalus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-c2dae4d68309460f",
+        "name": "Baiacu-pinima / Baiacu-bucu",
+        "sci": "Lagocephalus lagocephalus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q2gbggn",
+    "oldName": "Baiacu-pintado",
+    "publications": 22,
+    "targetId": "sp-b3b34b973e721bf0",
+    "targetName": "Baiacu-pintado / Baiacu-quadriculado",
+    "scientificName": "Sphoeroides testudineus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-b3b34b973e721bf0",
+        "name": "Baiacu-pintado / Baiacu-quadriculado",
+        "sci": "Sphoeroides testudineus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojx4t8jcy3",
+    "oldName": "Barbudo-comum / Parati-barbudo / Barbudo",
+    "publications": 1,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-cc45b7945c925aa1",
+        "name": "Barbudo-comum",
+        "sci": "Polydactylus virginicus"
+      },
+      {
+        "id": "sp-36244d775145536f",
+        "name": "Barbudo",
+        "sci": "Polydactylus oligodon"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojxgi1epsy",
+    "oldName": "Barracuda",
+    "publications": 2,
+    "targetId": "sp-8f0a209be0fbbaae",
+    "targetName": "Barracuda",
+    "scientificName": "Sphyraena barracuda",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-8f0a209be0fbbaae",
+        "name": "Barracuda",
+        "sci": "Sphyraena barracuda"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojw3jufyzp",
+    "oldName": "Bonito / Bonito-cachorro",
+    "publications": 1,
+    "targetId": "sp-7442d6d127bb4236",
+    "targetName": "Bonito-cachorro / Bonito",
+    "scientificName": "Auxis thazard",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-7442d6d127bb4236",
+        "name": "Bonito-cachorro / Bonito",
+        "sci": "Auxis thazard"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwgjbg9rhazss",
+    "oldName": "Cabeça-dura / Perna-de-moça",
+    "publications": 19,
+    "targetId": "sp-8a6e0afa4a772504",
+    "targetName": "Cabeça-dura / Perna-de-moça",
+    "scientificName": "Lonchurus lanceolatus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-8a6e0afa4a772504",
+        "name": "Cabeça-dura / Perna-de-moça",
+        "sci": "Lonchurus lanceolatus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojx66xyqqd",
+    "oldName": "Cabrinha / Cascudo-do-mar / Falso-voador",
+    "publications": 14,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-c3529ad61313ab9a",
+        "name": "Cabrinha-do-mar / Cascudo-do-mar",
+        "sci": "Prionotus punctatus"
+      },
+      {
+        "id": "sp-0abb442fbae50d87",
+        "name": "Falso-voador",
+        "sci": "Prionotus beanii"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwes9srph",
+    "oldName": "Carapeba-amarela / Carapeba",
+    "publications": 2,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-0fcea94fed62c564",
+        "name": "Carapeba-amarela",
+        "sci": "Diapterus auratus"
+      },
+      {
+        "id": "sp-4496ed360f10626b",
+        "name": "Carapeba",
+        "sci": "Eucinostomus havana"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwg7jowxh2qr9",
+    "oldName": "Carapeba-amarela / Carapeba / Carapeba-branca",
+    "publications": 1,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-0fcea94fed62c564",
+        "name": "Carapeba-amarela",
+        "sci": "Diapterus auratus"
+      },
+      {
+        "id": "sp-4496ed360f10626b",
+        "name": "Carapeba",
+        "sci": "Eucinostomus havana"
+      },
+      {
+        "id": "sp-8d4030f059a99481",
+        "name": "Carapeba-branca",
+        "sci": "Diapterus rhombeus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwev9zb6s",
+    "oldName": "Carapeba-branca / Carapeba",
+    "publications": 4,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-8d4030f059a99481",
+        "name": "Carapeba-branca",
+        "sci": "Diapterus rhombeus"
+      },
+      {
+        "id": "sp-4496ed360f10626b",
+        "name": "Carapeba",
+        "sci": "Eucinostomus havana"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q34u7r8",
+    "oldName": "Carapicu",
+    "publications": 9,
+    "targetId": "sp-e0d9dfd29f0b382d",
+    "targetName": "Carapicu / Carapeba-miúda",
+    "scientificName": "Eucinostomus gula",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-e0d9dfd29f0b382d",
+        "name": "Carapicu / Carapeba-miúda",
+        "sci": "Eucinostomus gula"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwgjbga4tggbq",
+    "oldName": "Carapicu-branco / Escrivão-da-areia / Carapeba",
+    "publications": 1,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-532f1f28194bce0b",
+        "name": "Carapicu-branco / Escrivão-da-areia",
+        "sci": "Gerres cinereus"
+      },
+      {
+        "id": "sp-4496ed360f10626b",
+        "name": "Carapeba",
+        "sci": "Eucinostomus havana"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwjj76pfr",
+    "oldName": "Carapicu-branco / Escrivão-da-areia / Carapeba",
+    "publications": 1,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-532f1f28194bce0b",
+        "name": "Carapicu-branco / Escrivão-da-areia",
+        "sci": "Gerres cinereus"
+      },
+      {
+        "id": "sp-4496ed360f10626b",
+        "name": "Carapeba",
+        "sci": "Eucinostomus havana"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q4mb1v5",
+    "oldName": "Cioba / Pargo-carneiro / Caranho",
+    "publications": 49,
+    "targetId": "sp-b17d4fe12c94df12",
+    "targetName": "Cioba / Pargo-carneiro / Caranho",
+    "scientificName": "Lutjanus analis",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-b17d4fe12c94df12",
+        "name": "Cioba / Pargo-carneiro / Caranho",
+        "sci": "Lutjanus analis"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwm25o2fv7lop",
+    "oldName": "Cocoroca",
+    "publications": 5,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: nome genérico, ver sugestões",
+    "candidates": [
+      {
+        "id": "sp-86a6e17a96a0c35a",
+        "name": "Cocoroca-legítima",
+        "sci": "Haemulon plumierii"
+      },
+      {
+        "id": "sp-82ca30caf349f7cc",
+        "name": "Cocoroca-amarela / Cambuba",
+        "sci": "Haemulon flavolineatum"
+      },
+      {
+        "id": "sp-cf92e6bc02cf52fc",
+        "name": "Cocoroca-boca-azul / Xira-azul / Cocoroca-boca-de-fogo",
+        "sci": "Haemulon sciurus"
+      },
+      {
+        "id": "sp-7fbb4c2e128bfafe",
+        "name": "Cocoroca-boca-mole / Pargo-borriqueta",
+        "sci": "Boridia grossidens"
+      },
+      {
+        "id": "sp-8da2cc4c3250dfab",
+        "name": "Cocoroca-branca",
+        "sci": "Haemulon album"
+      },
+      {
+        "id": "sp-502624545aca5d2b",
+        "name": "Cocoroca-crioula",
+        "sci": "Haemulon parra"
+      },
+      {
+        "id": "sp-b60a4947f8438b88",
+        "name": "Cocoroca-crocro",
+        "sci": "Ronchiscus crocro"
+      },
+      {
+        "id": "sp-bb15e0440fdb0079",
+        "name": "Cocoroca-da-laje",
+        "sci": "Haemulon squamipinna"
+      },
+      {
+        "id": "sp-0867a72b34fd9fee",
+        "name": "Cocoroca-dardo / Boga",
+        "sci": "Haemulon vittatum"
+      },
+      {
+        "id": "sp-3b1d717ee3ece415",
+        "name": "Cocoroca-de-ombro",
+        "sci": "Orthopristis scapularis"
+      },
+      {
+        "id": "sp-6467d3ebbdc59620",
+        "name": "Cocoroca-de-pedra",
+        "sci": "Haemulon melanurum"
+      },
+      {
+        "id": "sp-798acf12375c5415",
+        "name": "Cocoroca-de-recife / Cocoroca-boquinha / Grunhidor-bronzeado",
+        "sci": "Brachygenys chrysargyrea"
+      },
+      {
+        "id": "sp-dac63e00b1a9742f",
+        "name": "Cocoroca-do-atlântico",
+        "sci": "Haemulon atlanticus"
+      },
+      {
+        "id": "sp-5b56405a1fcc2a56",
+        "name": "Cocoroca-jurumirim / Curica / Roncador-de-praia",
+        "sci": "Genyatremus luteus"
+      },
+      {
+        "id": "sp-61cae2884231308d",
+        "name": "Cocoroca-listrada",
+        "sci": "Haemulon striatum"
+      },
+      {
+        "id": "sp-51a4570ed9e14277",
+        "name": "Cocoroca-negra",
+        "sci": "Anisotremus moricandi"
+      },
+      {
+        "id": "sp-6b3f543b9ec3c68f",
+        "name": "Cocoroca-pintada",
+        "sci": "Haemulon bonariense"
+      },
+      {
+        "id": "sp-edfc4c636b8c5f7d",
+        "name": "Cocoroca-rabo-amarelo",
+        "sci": "Pomadasys ramosus"
+      },
+      {
+        "id": "sp-103678b230834fd3",
+        "name": "Cocoroca-vermelha",
+        "sci": "Orthopristis ruber"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwlqg8341",
+    "oldName": "Cocoroca-amarela / Cambuba",
+    "publications": 1,
+    "targetId": "sp-82ca30caf349f7cc",
+    "targetName": "Cocoroca-amarela / Cambuba",
+    "scientificName": "Haemulon flavolineatum",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-82ca30caf349f7cc",
+        "name": "Cocoroca-amarela / Cambuba",
+        "sci": "Haemulon flavolineatum"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwgjbgahuyccy",
+    "oldName": "Cocoroca-boca-azul / Xira-azul / Cocoroca-boca-de-fogo",
+    "publications": 1,
+    "targetId": "sp-cf92e6bc02cf52fc",
+    "targetName": "Cocoroca-boca-azul / Xira-azul / Cocoroca-boca-de-fogo",
+    "scientificName": "Haemulon sciurus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-cf92e6bc02cf52fc",
+        "name": "Cocoroca-boca-azul / Xira-azul / Cocoroca-boca-de-fogo",
+        "sci": "Haemulon sciurus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwm1lzkn2",
+    "oldName": "Cocoroca-boca-azul / Xira-azul / Cocoroca-boca-de-fogo",
+    "publications": 2,
+    "targetId": "sp-cf92e6bc02cf52fc",
+    "targetName": "Cocoroca-boca-azul / Xira-azul / Cocoroca-boca-de-fogo",
+    "scientificName": "Haemulon sciurus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-cf92e6bc02cf52fc",
+        "name": "Cocoroca-boca-azul / Xira-azul / Cocoroca-boca-de-fogo",
+        "sci": "Haemulon sciurus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwg7jox0dpo4w",
+    "oldName": "Cocoroca-do-atlântico / Cocoroca / Biquara",
+    "publications": 3,
+    "targetId": "sp-dac63e00b1a9742f",
+    "targetName": "Cocoroca-do-atlântico",
+    "scientificName": "Haemulon atlanticus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-dac63e00b1a9742f",
+        "name": "Cocoroca-do-atlântico",
+        "sci": "Haemulon atlanticus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q4yzdzc",
+    "oldName": "Cocoroca-legítima",
+    "publications": 59,
+    "targetId": "sp-86a6e17a96a0c35a",
+    "targetName": "Cocoroca-legítima",
+    "scientificName": "Haemulon plumierii",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-86a6e17a96a0c35a",
+        "name": "Cocoroca-legítima",
+        "sci": "Haemulon plumierii"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwm7froj1",
+    "oldName": "Cocoroca-listrada",
+    "publications": 3,
+    "targetId": "sp-61cae2884231308d",
+    "targetName": "Cocoroca-listrada",
+    "scientificName": "Haemulon striatum",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-61cae2884231308d",
+        "name": "Cocoroca-listrada",
+        "sci": "Haemulon striatum"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwgjbgajcuyan",
+    "oldName": "Cocoroca-negra / Cocoroca-preta",
+    "publications": 1,
+    "targetId": "sp-51a4570ed9e14277",
+    "targetName": "Cocoroca-negra",
+    "scientificName": "Anisotremus moricandi",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-51a4570ed9e14277",
+        "name": "Cocoroca-negra",
+        "sci": "Anisotremus moricandi"
+      }
+    ]
+  },
+  {
+    "sourceId": "mx3d1kaiw4ani",
+    "oldName": "Coró / Cara-suja",
+    "publications": 1,
+    "targetId": "mxehfbs6bc0jq",
+    "targetName": "Coró / Cara-suja",
+    "scientificName": "Pomadasys corvinaeformis",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "mxehfbs6bc0jq",
+        "name": "Coró / Cara-suja",
+        "sci": "Pomadasys corvinaeformis"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q4hyl9w",
+    "oldName": "Corvina",
+    "publications": 1,
+    "targetId": "sp-01ec50a90362e8fe",
+    "targetName": "Corvina",
+    "scientificName": "Micropogonias furnieri",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-01ec50a90362e8fe",
+        "name": "Corvina",
+        "sci": "Micropogonias furnieri"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q45v8ta",
+    "oldName": "Dentão / Vermelho-cachorro",
+    "publications": 55,
+    "targetId": "sp-34205fef8a51674a",
+    "targetName": "Dentão / Caúna-de-fogo / Vermelho-cachorro",
+    "scientificName": "Lutjanus jocu",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-34205fef8a51674a",
+        "name": "Dentão / Caúna-de-fogo / Vermelho-cachorro",
+        "sci": "Lutjanus jocu"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojxh5y9031",
+    "oldName": "Donzela-preta / Saberé / Donzela-marrom / Castanheta",
+    "publications": 1,
+    "targetId": "sp-099a3bb220d4e487",
+    "targetName": "Donzela-preta / Saberé / Donzela-marrom / Castanheta",
+    "scientificName": "Stegastes fuscus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-099a3bb220d4e487",
+        "name": "Donzela-preta / Saberé / Donzela-marrom / Castanheta",
+        "sci": "Stegastes fuscus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q4yrpa3",
+    "oldName": "Espada",
+    "publications": 2,
+    "targetId": "sp-416fa669338885ca",
+    "targetName": "Espada / Peixe-espada",
+    "scientificName": "Trichiurus lepturus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-416fa669338885ca",
+        "name": "Espada / Peixe-espada",
+        "sci": "Trichiurus lepturus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q4zsf65",
+    "oldName": "Galo-de-penacho / Peixe-galo",
+    "publications": 22,
+    "targetId": "sp-22a276e7bdbe4729",
+    "targetName": "Galo-de-penacho",
+    "scientificName": "Selene vomer",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-22a276e7bdbe4729",
+        "name": "Galo-de-penacho",
+        "sci": "Selene vomer"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojxdomm4pn",
+    "oldName": "Galo-do-alto",
+    "publications": 2,
+    "targetId": "sp-0530bd92ab8c9bf4",
+    "targetName": "Galo-do-alto / Galo-verdadeiro",
+    "scientificName": "Selene setapinnis",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-0530bd92ab8c9bf4",
+        "name": "Galo-do-alto / Galo-verdadeiro",
+        "sci": "Selene setapinnis"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwgjbgaxq4xaz",
+    "oldName": "Garoupa-crioula",
+    "publications": 1,
+    "targetId": "sp-794d96faf0f2ca81",
+    "targetName": "Garoupa-crioula",
+    "scientificName": "Epinephelus striatus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-794d96faf0f2ca81",
+        "name": "Garoupa-crioula",
+        "sci": "Epinephelus striatus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojvzn01ilw",
+    "oldName": "Garoupa-de-anta / Peixe-gato / Sapé",
+    "publications": 2,
+    "targetId": "sp-fcc245d1394ad3fd",
+    "targetName": "Garoupa-de-anta / Peixe-gato / Sapé",
+    "scientificName": "Alphestes afer",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-fcc245d1394ad3fd",
+        "name": "Garoupa-de-anta / Peixe-gato / Sapé",
+        "sci": "Alphestes afer"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwhky7duw",
+    "oldName": "Garoupa-são-tomé / Garoupa-vermelha / Garoupa",
+    "publications": 1,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-d708d920dca0452b",
+        "name": "Garoupa-são-tomé / Garoupa-vermelha",
+        "sci": "Epinephelus morio"
+      },
+      {
+        "id": "sp-644270bc0270af7a",
+        "name": "Garoupa-verdadeira / Garoupa",
+        "sci": "Epinephelus marginatus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwhhuny5s",
+    "oldName": "Garoupa-verdadeira / Garoupa",
+    "publications": 1,
+    "targetId": "sp-644270bc0270af7a",
+    "targetName": "Garoupa-verdadeira / Garoupa",
+    "scientificName": "Epinephelus marginatus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-644270bc0270af7a",
+        "name": "Garoupa-verdadeira / Garoupa",
+        "sci": "Epinephelus marginatus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwyr08cpe",
+    "oldName": "Guaiúba / Cioba-mulata / Pargo-de-cauda-amarela / Baianinha",
+    "publications": 1,
+    "targetId": "sp-abaf25897df87021",
+    "targetName": "Guaiúba / Cioba-mulata / Pargo-de-cauda-amarela / Baianinha",
+    "scientificName": "Ocyurus chrysurus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-abaf25897df87021",
+        "name": "Guaiúba / Cioba-mulata / Pargo-de-cauda-amarela / Baianinha",
+        "sci": "Ocyurus chrysurus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwg7jox30kr8y",
+    "oldName": "Guaivira / Salteira",
+    "publications": 7,
+    "targetId": "sp-d45f1447bd30a3b1",
+    "targetName": "Guaivira / Salteira",
+    "scientificName": "Oligoplites saliens",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-d45f1447bd30a3b1",
+        "name": "Guaivira / Salteira",
+        "sci": "Oligoplites saliens"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojw7aoo76u",
+    "oldName": "Guarajuba / Xerelete",
+    "publications": 5,
+    "targetId": "sp-fe9965cd1bbafa65",
+    "targetName": "Xerelete / Guarajuba",
+    "scientificName": "Caranx crysos",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-fe9965cd1bbafa65",
+        "name": "Xerelete / Guarajuba",
+        "sci": "Caranx crysos"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwojx45of",
+    "oldName": "Jaguariçá / Peixe-esquilo / Mariquita",
+    "publications": 1,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-872e1b04bd705b39",
+        "name": "Jaguariçá",
+        "sci": "Holocentrus adscensionis"
+      },
+      {
+        "id": "sp-d9b346aeaa1e8156",
+        "name": "Peixe-esquilo / Jaguariçá-listrada",
+        "sci": "Sargocentron bullisi"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojxjf4ennm",
+    "oldName": "Linguado-areia / Linguado-olhudo",
+    "publications": 4,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-3c57deb60f433199",
+        "name": "Linguado-areia",
+        "sci": "Syacium papillosum"
+      },
+      {
+        "id": "sp-a87ea913c5366e02",
+        "name": "Linguado-olhudo / Linguado-arco-íris",
+        "sci": "Bothus ocellatus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojx2op98az",
+    "oldName": "Linguado-comum / Linguado",
+    "publications": 3,
+    "targetId": "sp-22f8dae59b917e50",
+    "targetName": "Linguado-comum",
+    "scientificName": "Paralichthys patagonicus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-22f8dae59b917e50",
+        "name": "Linguado-comum",
+        "sci": "Paralichthys patagonicus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwg7jox68yovl",
+    "oldName": "Linguado-de-areia",
+    "publications": 1,
+    "targetId": "sp-6ba74d8f12b7a973",
+    "targetName": "Linguado-de-areia",
+    "scientificName": "Citharichthys arenaceus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-6ba74d8f12b7a973",
+        "name": "Linguado-de-areia",
+        "sci": "Citharichthys arenaceus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwgjbgbu5q3m3",
+    "oldName": "Mangangá-de-fundo",
+    "publications": 9,
+    "targetId": "sp-1e4675be12035063",
+    "targetName": "Mangangá-de-fundo / Mangangá-cara-lisa",
+    "scientificName": "Scorpaena isthmensis",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-1e4675be12035063",
+        "name": "Mangangá-de-fundo / Mangangá-cara-lisa",
+        "sci": "Scorpaena isthmensis"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojw0m7yo3y",
+    "oldName": "Manjuba / Manjubinha / Manjuba-focinho-longo",
+    "publications": 1,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-420b218b7fbb60d9",
+        "name": "Manjubinha / Manjuba",
+        "sci": "Anchoa tricolor"
+      },
+      {
+        "id": "sp-6fddc14ed377b6ff",
+        "name": "Manjuba-focinho-longo",
+        "sci": "Anchoa spinifer"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwqvtyivg",
+    "oldName": "Maria-da-toca",
+    "publications": 29,
+    "targetId": "sp-2cc957fde0fd44fa",
+    "targetName": "Maria-da-toca",
+    "scientificName": "Scartella poiti",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-2cc957fde0fd44fa",
+        "name": "Maria-da-toca",
+        "sci": "Scartella poiti"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojx31rep2g",
+    "oldName": "Maria-nagô / Bilro",
+    "publications": 1,
+    "targetId": "sp-23820987d98c5125",
+    "targetName": "Maria-nagô / Bilro",
+    "scientificName": "Pareques lineatus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-23820987d98c5125",
+        "name": "Maria-nagô / Bilro",
+        "sci": "Pareques lineatus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwm25o4nrpxzi",
+    "oldName": "Marimbá / Sargo-de-alqueire",
+    "publications": 2,
+    "targetId": "sp-40c9554ea929c71f",
+    "targetName": "Marimbá / Sargo-de-alqueire",
+    "scientificName": "Diplodus argenteus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-40c9554ea929c71f",
+        "name": "Marimbá / Sargo-de-alqueire",
+        "sci": "Diplodus argenteus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwfcwvywq",
+    "oldName": "Michole / Aipim",
+    "publications": 2,
+    "targetId": "sp-748ed3d9635acbde",
+    "targetName": "Michole / Aipim",
+    "scientificName": "Diplectrum radiale",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-748ed3d9635acbde",
+        "name": "Michole / Aipim",
+        "sci": "Diplectrum radiale"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojwf89ae40",
+    "oldName": "Michole-da-areia",
+    "publications": 1,
+    "targetId": "sp-c20cd5f6989ba122",
+    "targetName": "Michole-da-areia / Michole-de-areia",
+    "scientificName": "Diplectrum formosum",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-c20cd5f6989ba122",
+        "name": "Michole-da-areia / Michole-de-areia",
+        "sci": "Diplectrum formosum"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojxe7ewqkp",
+    "oldName": "Michole-da-pedra / Serrano-anelado",
+    "publications": 2,
+    "targetId": "sp-93f7a2e8614d780d",
+    "targetName": "Michole-da-pedra / Serrano-anelado / Badejo-mirim",
+    "scientificName": "Serranus annularis",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-93f7a2e8614d780d",
+        "name": "Michole-da-pedra / Serrano-anelado / Badejo-mirim",
+        "sci": "Serranus annularis"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwgjbgbegmds4",
+    "oldName": "Morobá / Jejú",
+    "publications": 3,
+    "targetId": "sp-d15d9e1017572605",
+    "targetName": "Jejú",
+    "scientificName": "Hoplerythrinus unitaeniatus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-d15d9e1017572605",
+        "name": "Jejú",
+        "sci": "Hoplerythrinus unitaeniatus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwgjbgcggm250",
+    "oldName": "Olho-de-cão",
+    "publications": 1,
+    "targetId": "sp-5b557cf41441d6c2",
+    "targetName": "Olho-de-cão",
+    "scientificName": "Priacanthus arenatus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-5b557cf41441d6c2",
+        "name": "Olho-de-cão",
+        "sci": "Priacanthus arenatus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwg7joxcmi732",
+    "oldName": "Palombeta / Vento-leste / Folha-de-mangue",
+    "publications": 3,
+    "targetId": "sp-99a910e3d332671f",
+    "targetName": "Palombeta / Folha-de-mangue",
+    "scientificName": "Chloroscombrus chrysurus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-99a910e3d332671f",
+        "name": "Palombeta / Folha-de-mangue",
+        "sci": "Chloroscombrus chrysurus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojxlho3um9",
+    "oldName": "Pampo / Sernambiguara",
+    "publications": 1,
+    "targetId": "sp-d19478d3926be95d",
+    "targetName": "Pampo / Sernambiguara",
+    "scientificName": "Trachinotus cayennensis",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-d19478d3926be95d",
+        "name": "Pampo / Sernambiguara",
+        "sci": "Trachinotus cayennensis"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q77vr0e",
+    "oldName": "Pampo-galhudo",
+    "publications": 26,
+    "targetId": "sp-607fc27784f58bf9",
+    "targetName": "Pampo-galhudo",
+    "scientificName": "Trachinotus goodei",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-607fc27784f58bf9",
+        "name": "Pampo-galhudo",
+        "sci": "Trachinotus goodei"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojw69sb34n",
+    "oldName": "Pargo-pena / Salema-do-norte / Pena / Pargo-latino",
+    "publications": 1,
+    "targetId": "sp-487d41beaf944a44",
+    "targetName": "Pargo-pena / Salema-do-norte / Pargo-latino",
+    "scientificName": "Calamus bajonado",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-487d41beaf944a44",
+        "name": "Pargo-pena / Salema-do-norte / Pargo-latino",
+        "sci": "Calamus bajonado"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojw6iyoqad",
+    "oldName": "Pargo-pluma / Salema-branca / Pena-branco / Caratinga / Pena",
+    "publications": 1,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-b060ef7ad1fd19a8",
+        "name": "Pargo-pluma / Salema-branca / Pena-branco",
+        "sci": "Calamus penna"
+      },
+      {
+        "id": "sp-9f29506370005ec8",
+        "name": "Carapeba-rajada / Caratinga",
+        "sci": "Eugerres plumieri"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojxlayvwww",
+    "oldName": "Peixe-cobra",
+    "publications": 1,
+    "targetId": "sp-49ae8a3901b34709",
+    "targetName": "Peixe-lagarto-de-fundo / Peixe-cobra",
+    "scientificName": "Trachinocephalus myops",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-49ae8a3901b34709",
+        "name": "Peixe-lagarto-de-fundo / Peixe-cobra",
+        "sci": "Trachinocephalus myops"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwg7joxe8xg0b",
+    "oldName": "Peixe-galo-liso",
+    "publications": 25,
+    "targetId": "sp-e342572bc83aa64b",
+    "targetName": "Peixe-galo-liso / Galo",
+    "scientificName": "Selene brownii",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-e342572bc83aa64b",
+        "name": "Peixe-galo-liso / Galo",
+        "sci": "Selene brownii"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojxdklqf3r",
+    "oldName": "Peixe-galo-liso",
+    "publications": 2,
+    "targetId": "sp-e342572bc83aa64b",
+    "targetName": "Peixe-galo-liso / Galo",
+    "scientificName": "Selene brownii",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-e342572bc83aa64b",
+        "name": "Peixe-galo-liso / Galo",
+        "sci": "Selene brownii"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q7po13a",
+    "oldName": "Peixe-lagarto / Pica-de-rei",
+    "publications": 1,
+    "targetId": "sp-1536d56d71399b9c",
+    "targetName": "Peixe-lagarto",
+    "scientificName": "Synodus foetens",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-1536d56d71399b9c",
+        "name": "Peixe-lagarto",
+        "sci": "Synodus foetens"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojw37ozhqd",
+    "oldName": "Peixe-rei / Peixe-rei-marinho",
+    "publications": 1,
+    "targetId": "sp-5781e311ad397636",
+    "targetName": "Peixe-rei-marinho",
+    "scientificName": "Atherinella blackburni",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-5781e311ad397636",
+        "name": "Peixe-rei-marinho",
+        "sci": "Atherinella blackburni"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwgjbgdiz117j",
+    "oldName": "Peixe-sabão-comum / Sabonete",
+    "publications": 6,
+    "targetId": "sp-4d29453ae445b28a",
+    "targetName": "Peixe-sabão-comum / Sabonete / Badejo-sabão",
+    "scientificName": "Rypticus saponaceus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-4d29453ae445b28a",
+        "name": "Peixe-sabão-comum / Sabonete / Badejo-sabão",
+        "sci": "Rypticus saponaceus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q83kvfc",
+    "oldName": "Pescada-branca",
+    "publications": 5,
+    "targetId": "sp-777c0ac46fdaa2ab",
+    "targetName": "Pescada-branca",
+    "scientificName": "Cynoscion leiarchus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-777c0ac46fdaa2ab",
+        "name": "Pescada-branca",
+        "sci": "Cynoscion leiarchus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q96rtfl",
+    "oldName": "Robalo-flecha",
+    "publications": 15,
+    "targetId": "sp-05744417204b1974",
+    "targetName": "Robalo-flecha",
+    "scientificName": "Centropomus undecimalis",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-05744417204b1974",
+        "name": "Robalo-flecha",
+        "sci": "Centropomus undecimalis"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5q90rben",
+    "oldName": "Robalo-peva / Camorim-peva",
+    "publications": 192,
+    "targetId": "sp-55274487224493b1",
+    "targetName": "Robalo-peva / Camorim-peva",
+    "scientificName": "Centropomus parallelus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-55274487224493b1",
+        "name": "Robalo-peva / Camorim-peva",
+        "sci": "Centropomus parallelus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5qawdi0s",
+    "oldName": "Salema",
+    "publications": 1,
+    "targetId": "sp-bb363daeccec0653",
+    "targetName": "Salema",
+    "scientificName": "Anisotremus virginicus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-bb363daeccec0653",
+        "name": "Salema",
+        "sci": "Anisotremus virginicus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwm25o5frnd6o",
+    "oldName": "Samendoara",
+    "publications": 3,
+    "targetId": "sp-a9a40ef426fe2cf2",
+    "targetName": "Samendoara / Pampo-gigante",
+    "scientificName": "Trachinotus falcatus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-a9a40ef426fe2cf2",
+        "name": "Samendoara / Pampo-gigante",
+        "sci": "Trachinotus falcatus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwg7joxjilvp6",
+    "oldName": "Sardinha-cascuda / Boca-torta",
+    "publications": 1,
+    "targetId": "sp-52b1586164845291",
+    "targetName": "Sardinha-cascuda / Boca-torta",
+    "scientificName": "Harengula clupeola",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-52b1586164845291",
+        "name": "Sardinha-cascuda / Boca-torta",
+        "sci": "Harengula clupeola"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwg7joxjkmi9z",
+    "oldName": "Sardinha-da-ilha",
+    "publications": 3,
+    "targetId": "sp-f29fdd1a711011f9",
+    "targetName": "Sardinha-da-ilha",
+    "scientificName": "Harengula jaguana",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-f29fdd1a711011f9",
+        "name": "Sardinha-da-ilha",
+        "sci": "Harengula jaguana"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojx0kdl88q",
+    "oldName": "Sardinha-larga / Sardinha-laje",
+    "publications": 3,
+    "targetId": "sp-8f7f587d960e955d",
+    "targetName": "Sardinha-laje / Sardinha-bandeira / Sardinha-larga",
+    "scientificName": "Opisthonema oglinum",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-8f7f587d960e955d",
+        "name": "Sardinha-laje / Sardinha-bandeira / Sardinha-larga",
+        "sci": "Opisthonema oglinum"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojvy634r9v",
+    "oldName": "Sargentinho / Sargento / Saberé",
+    "publications": 4,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-6e8e4c645818db2f",
+        "name": "Sargentinho / Sargento",
+        "sci": "Abudefduf saxatilis"
+      },
+      {
+        "id": "sp-099a3bb220d4e487",
+        "name": "Donzela-preta / Saberé / Donzela-marrom / Castanheta",
+        "sci": "Stegastes fuscus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5qa2z1yj",
+    "oldName": "Sargo-de-beiço",
+    "publications": 2,
+    "targetId": "sp-dffdad2c35b679b7",
+    "targetName": "Sargo-de-beiço / Beiçudo / Salema-açu",
+    "scientificName": "Anisotremus surinamensis",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-dffdad2c35b679b7",
+        "name": "Sargo-de-beiço / Beiçudo / Salema-açu",
+        "sci": "Anisotremus surinamensis"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwl7e4yd28sjc",
+    "oldName": "Tilápia-do-Nilo",
+    "publications": 8,
+    "targetId": "sp-f2de584b160e2f80",
+    "targetName": "Tilápia-do-Nilo",
+    "scientificName": "Oreochromis niloticus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-f2de584b160e2f80",
+        "name": "Tilápia-do-Nilo",
+        "sci": "Oreochromis niloticus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwfcz5qdjkhuf",
+    "oldName": "Traíra",
+    "publications": 2,
+    "targetId": "sp-d5dcf8ce7352eaec",
+    "targetName": "Traíra",
+    "scientificName": "Hoplias malabaricus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-d5dcf8ce7352eaec",
+        "name": "Traíra",
+        "sci": "Hoplias malabaricus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojx7y4o9r6",
+    "oldName": "Trilha / Saramunete / Beija-moça",
+    "publications": 1,
+    "targetId": "",
+    "targetName": "",
+    "scientificName": "",
+    "status": "Revisar: múltiplas correspondências",
+    "candidates": [
+      {
+        "id": "sp-cd5179531f9ab2f4",
+        "name": "Trilha / Saramunete / Trilha-vermelha / Salmonete",
+        "sci": "Pseudupeneus maculatus"
+      },
+      {
+        "id": "sp-4d9f0c41ca63a935",
+        "name": "Peixe-borboleta-ocelado / Beija-moça / Parum-amarelo",
+        "sci": "Chaetodon ocellatus"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwgjbgf7qn5xu",
+    "oldName": "Tucunaré-amarelo",
+    "publications": 1,
+    "targetId": "sp-9bbe9b9d3d7b0943",
+    "targetName": "Tucunaré-amarelo",
+    "scientificName": "Cichla kelberi",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-9bbe9b9d3d7b0943",
+        "name": "Tucunaré-amarelo",
+        "sci": "Cichla kelberi"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwg7joxlkgsod",
+    "oldName": "Ubarana-do-atlântico",
+    "publications": 1,
+    "targetId": "sp-bc6b75544391684b",
+    "targetName": "Ubarana / Ubarana-açu / Abarana / Peixe-dama / Ubarana-do-atlântico",
+    "scientificName": "Elops smithi",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-bc6b75544391684b",
+        "name": "Ubarana / Ubarana-açu / Abarana / Peixe-dama / Ubarana-do-atlântico",
+        "sci": "Elops smithi"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwzojx969u951",
+    "oldName": "Vermelho-paramirim / Piranga",
+    "publications": 1,
+    "targetId": "sp-3556c75af240eb61",
+    "targetName": "Vermelho-paramirim / Piranga",
+    "scientificName": "Rhomboplites aurorubens",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-3556c75af240eb61",
+        "name": "Vermelho-paramirim / Piranga",
+        "sci": "Rhomboplites aurorubens"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwnu9kg8xluan",
+    "oldName": "Xareu-amarelo",
+    "publications": 1,
+    "targetId": "sp-17040691cd0ae7ea",
+    "targetName": "Xaréu-amarelo",
+    "scientificName": "Caranx bartholomaei",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-17040691cd0ae7ea",
+        "name": "Xaréu-amarelo",
+        "sci": "Caranx bartholomaei"
+      }
+    ]
+  },
+  {
+    "sourceId": "mwm25oae20f6l",
+    "oldName": "Xaréu-olhudo / Carapau-olhudo",
+    "publications": 17,
+    "targetId": "sp-8874dd750eaf9342",
+    "targetName": "Xaréu-olhudo",
+    "scientificName": "Caranx latus",
+    "status": "Correspondência única por nome",
+    "candidates": [
+      {
+        "id": "sp-8874dd750eaf9342",
+        "name": "Xaréu-olhudo",
+        "sci": "Caranx latus"
+      }
+    ]
+  }
+]
