@@ -1095,6 +1095,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sp-pick-clear:hover{background:var(--surface-2);color:var(--ink)}
 .sp-pick-clear svg{width:15px;height:15px}
 .sp-pick-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:min(300px,42vh);overflow:auto;margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:0 14px 30px rgba(0,0,0,.18)}
+.post-species-edit-card .sp-pick-list{position:static;max-height:min(240px,34vh);margin-top:4px;box-shadow:none}
 .sp-pick-list li[role=option]{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:4px;cursor:pointer}
 .sp-pick-list li[role=option].active,.sp-pick-list li[role=option]:hover{background:var(--surface-2)}
 .sp-pick-list li[aria-selected=true] b{color:var(--accent)}
@@ -1801,6 +1802,12 @@ input[type="search"]::-webkit-search-decoration,input[type="search"]::-webkit-se
 .contact-card{border:0;box-shadow:none;border-radius:0;background:transparent;padding-left:0;padding-right:0}
 .managed-article{border:0;border-radius:0;box-shadow:none;background:transparent;border-top:1px solid var(--ds-line)}
 /* ---------- responsividade ---------- */
+@media (min-width:761px){
+  /* No desktop, iniciar o Social Fish logo abaixo da navegação, sem o recuo do painel. */
+  .m-content:has(>*>[data-panel="social"]:not([hidden])),.m-content:has(>[data-panel="social"]:not([hidden])){padding-top:0}
+  .members .panel[data-panel="social"]:not([hidden]){padding-top:0!important;border-top:0}
+  .members [data-panel="social"] .feed{border-top:0}
+}
 @media (max-width:760px){
   /* Social Fish no celular: grade de borda a borda, logo abaixo das abas */
   .m-content:has(>*>[data-panel="social"]:not([hidden])),.m-content:has(>[data-panel="social"]:not([hidden])){padding-top:0}
@@ -2961,8 +2968,12 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
     <div class="modal-head"><strong id="postSpeciesEditTitle">Corrigir espécie</strong><button class="icon-btn" id="postSpeciesEditClose" type="button" aria-label="Fechar edição de espécie"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <form class="modal-body form" id="postSpeciesEditForm">
       <p id="postSpeciesEditMember"></p>
-      <div class="field"><label for="postSpeciesEditSearch">Buscar espécie</label><input id="postSpeciesEditSearch" type="search" autocomplete="off" placeholder="Digite o nome popular ou científico"></div>
-      <div class="field"><label for="postSpeciesEditChoice">Espécie</label><select id="postSpeciesEditChoice" required><option value="">Digite para buscar</option></select></div>
+      <div class="field"><label for="postSpeciesEditSearch">Espécie</label><div class="sp-pick">
+        <svg class="sp-pick-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+        <input id="postSpeciesEditSearch" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="postSpeciesEditList" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Digite para buscar a espécie">
+        <button class="sp-pick-clear" id="postSpeciesEditClear" type="button" aria-label="Limpar espécie escolhida" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <ul class="sp-pick-list" id="postSpeciesEditList" role="listbox" aria-label="Espécies disponíveis" hidden></ul>
+      </div><select id="postSpeciesEditChoice" required hidden tabindex="-1" aria-hidden="true"><option value=""></option></select></div>
       <div class="form-error" id="postSpeciesEditError" role="alert"></div>
       <div class="form-actions"><button class="btn btn-primary" id="postSpeciesEditSave" type="submit" disabled>Salvar espécie</button><button class="btn btn-ghost" id="postSpeciesEditCancel" type="button">Cancelar</button></div>
     </form>
@@ -5254,17 +5265,41 @@ startupDone = true;
   };
   let postSpeciesEditingId = null;
   const postSpeciesEditModal = $('postSpeciesEditModal');
-  const closePostSpeciesEditor = () => { postSpeciesEditModal.classList.remove('open'); postSpeciesEditModal.setAttribute('aria-hidden', 'true'); postSpeciesEditingId = null; };
+  const postSpeciesEditSearch = $('postSpeciesEditSearch'), postSpeciesEditList = $('postSpeciesEditList'), postSpeciesEditClear = $('postSpeciesEditClear'), postSpeciesEditChoice = $('postSpeciesEditChoice');
+  let postSpeciesEditItems = [], postSpeciesEditActive = -1;
+  const closePostSpeciesEditList = () => { postSpeciesEditList.hidden = true; postSpeciesEditSearch.setAttribute('aria-expanded', 'false'); postSpeciesEditSearch.removeAttribute('aria-activedescendant'); postSpeciesEditActive = -1; };
+  const closePostSpeciesEditor = () => { closePostSpeciesEditList(); postSpeciesEditModal.classList.remove('open'); postSpeciesEditModal.setAttribute('aria-hidden', 'true'); postSpeciesEditingId = null; };
+  const renderPostSpeciesEditList = () => {
+    const post = posts.find(p => p.id === postSpeciesEditingId), query = postSpeciesEditSearch.classList.contains('has-value') ? '' : normalizeFeedSearch(postSpeciesEditSearch.value), words = query ? query.split(' ') : [];
+    const list = getSpecies().filter(s => s.id !== post?.speciesId);
+    const matches = words.length ? list.filter(s => { const hay = normalizeFeedSearch(`${s.name} ${s.sci || ''}`); return words.every(word => hay.includes(word)); }) : list;
+    matches.sort((a, b) => (Number(normalizeFeedSearch(b.name).startsWith(query)) - Number(normalizeFeedSearch(a.name).startsWith(query))) || a.name.localeCompare(b.name, 'pt-BR'));
+    postSpeciesEditItems = matches;
+    postSpeciesEditList.innerHTML = matches.length ? matches.map((s, i) => `<li role="option" id="postEditSpOpt${i}" data-edit-pick="${i}" aria-selected="${s.id === postSpeciesEditChoice.value}"><span class="sp-opt-main"><b>${esc(s.name)}</b>${s.sci ? `<small>${esc(s.sci)}</small>` : ''}</span><span class="sp-opt-pts">${ptsLabel(s.points)}</span></li>`).join('') : '<li class="sp-pick-empty" role="presentation">Nenhuma espécie encontrada.</li>';
+    postSpeciesEditList.hidden = false; postSpeciesEditSearch.setAttribute('aria-expanded', 'true');
+    postSpeciesEditActive = matches.length && words.length ? 0 : -1; highlightPostSpeciesEdit();
+  };
+  const highlightPostSpeciesEdit = () => {
+    postSpeciesEditList.querySelectorAll('[data-edit-pick]').forEach(li => li.classList.toggle('active', Number(li.dataset.editPick) === postSpeciesEditActive));
+    const li = postSpeciesEditList.querySelector(`[data-edit-pick="${postSpeciesEditActive}"]`);
+    if (li) { postSpeciesEditSearch.setAttribute('aria-activedescendant', li.id); li.scrollIntoView({ block: 'nearest' }); } else postSpeciesEditSearch.removeAttribute('aria-activedescendant');
+  };
+  const choosePostSpeciesEdit = index => {
+    const species = postSpeciesEditItems[index]; if (!species) return;
+    postSpeciesEditChoice.innerHTML = `<option value="${esc(species.id)}" selected>${esc(species.name)}</option>`;
+    postSpeciesEditSearch.value = `${species.name} · ${ptsLabel(species.points)}`; postSpeciesEditSearch.classList.add('has-value'); postSpeciesEditClear.hidden = false;
+    closePostSpeciesEditList(); $('postSpeciesEditSave').disabled = false;
+  };
   const openPostSpeciesEditor = id => {
     const post = posts.find(p => p.id === id); if (!post || !canEditPostSpecies(post)) return;
     if (postView.classList.contains('open')) closePostView();
     postSpeciesEditingId = id;
     $('postSpeciesEditMember').textContent = `Publicação de ${displayName(post.user)} · espécie atual: ${post.speciesName || 'não informada'}`;
-    $('postSpeciesEditSearch').value = '';
-    $('postSpeciesEditChoice').innerHTML = '<option value="">Digite para buscar</option>';
+    postSpeciesEditSearch.value = ''; postSpeciesEditSearch.classList.remove('has-value'); postSpeciesEditClear.hidden = true;
+    postSpeciesEditChoice.innerHTML = '<option value=""></option>'; closePostSpeciesEditList();
     $('postSpeciesEditSave').disabled = true; $('postSpeciesEditError').textContent = '';
     postSpeciesEditModal.classList.add('open'); postSpeciesEditModal.setAttribute('aria-hidden', 'false');
-    setTimeout(() => $('postSpeciesEditSearch').focus({ preventScroll: true }), 30);
+    setTimeout(() => postSpeciesEditSearch.focus({ preventScroll: true }), 30);
   };
   const deletePostAction = async id => {
     const post = posts.find(p => p.id === id);
@@ -5278,13 +5313,23 @@ startupDone = true;
       showToast('<div><b>Publicação excluída</b><small>Os pontos dela saíram do total do membro e dos rankings.</small></div>');
     } catch (_) { topProgress.fail(); cards.forEach(c => c.classList.remove('is-removing')); showToast('<div><b>Não foi possível excluir</b><small>Verifique a conexão e tente novamente.</small></div>'); }
   };
-  $('postSpeciesEditSearch').addEventListener('input', () => {
-    const q = normalizeFeedSearch($('postSpeciesEditSearch').value), post = posts.find(p => p.id === postSpeciesEditingId);
-    const matches = q.length < 2 ? [] : getSpecies().filter(s => s.id !== post?.speciesId && normalizeFeedSearch(`${s.name} ${s.sci || ''}`).includes(q)).slice(0, 25);
-    $('postSpeciesEditChoice').innerHTML = `<option value="">${matches.length ? 'Escolha a espécie…' : q.length < 2 ? 'Digite ao menos 2 letras…' : 'Nenhuma espécie encontrada'}</option>` + matches.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.sci ? ` · ${esc(s.sci)}` : ''} · ${esc(ptsLabel(s.points))}</option>`).join('');
-    $('postSpeciesEditSave').disabled = true;
+  postSpeciesEditSearch.addEventListener('focus', () => { if (!postSpeciesEditSearch.disabled) renderPostSpeciesEditList(); });
+  postSpeciesEditSearch.addEventListener('click', () => { if (postSpeciesEditList.hidden) renderPostSpeciesEditList(); });
+  postSpeciesEditSearch.addEventListener('input', () => {
+    if (postSpeciesEditSearch.classList.contains('has-value')) { postSpeciesEditChoice.innerHTML = '<option value=""></option>'; postSpeciesEditSearch.classList.remove('has-value'); postSpeciesEditClear.hidden = true; $('postSpeciesEditSave').disabled = true; }
+    renderPostSpeciesEditList();
   });
-  $('postSpeciesEditChoice').addEventListener('change', () => { $('postSpeciesEditSave').disabled = !$('postSpeciesEditChoice').value; });
+  postSpeciesEditSearch.addEventListener('keydown', e => {
+    const open = !postSpeciesEditList.hidden;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!open) { renderPostSpeciesEditList(); return; } if (!postSpeciesEditItems.length) return; postSpeciesEditActive = e.key === 'ArrowDown' ? Math.min(postSpeciesEditItems.length - 1, postSpeciesEditActive + 1) : Math.max(0, postSpeciesEditActive - 1); highlightPostSpeciesEdit(); }
+    else if (e.key === 'Enter' && open) { e.preventDefault(); if (postSpeciesEditActive >= 0) choosePostSpeciesEdit(postSpeciesEditActive); }
+    else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); closePostSpeciesEditList(); }
+    else if (e.key === 'Tab') closePostSpeciesEditList();
+  });
+  postSpeciesEditList.addEventListener('mousedown', e => e.preventDefault());
+  postSpeciesEditList.addEventListener('click', e => { const item = e.target.closest('[data-edit-pick]'); if (item) choosePostSpeciesEdit(Number(item.dataset.editPick)); });
+  postSpeciesEditClear.addEventListener('click', () => { postSpeciesEditChoice.innerHTML = '<option value=""></option>'; postSpeciesEditSearch.value = ''; postSpeciesEditSearch.classList.remove('has-value'); postSpeciesEditClear.hidden = true; $('postSpeciesEditSave').disabled = true; postSpeciesEditSearch.focus(); });
+  document.addEventListener('click', e => { if (!postSpeciesEditList.hidden && !e.target.closest('#postSpeciesEditModal .sp-pick')) closePostSpeciesEditList(); });
   $('postSpeciesEditCancel').addEventListener('click', closePostSpeciesEditor);
   $('postSpeciesEditClose').addEventListener('click', closePostSpeciesEditor);
   postSpeciesEditModal.addEventListener('click', e => { if (e.target === postSpeciesEditModal) closePostSpeciesEditor(); });
