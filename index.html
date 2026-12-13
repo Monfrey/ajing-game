@@ -5240,7 +5240,9 @@ startupDone = true;
     if (!post || post.user !== currentUser()) return;
     closePostView(); openPostModal(false);
     editingPostId = id;
-    $('postSpeciesChooser').hidden = !isAdmin(); $('postSpeciesReadonly').hidden = isAdmin();
+    // Membros escolhem a espécie ao editar a própria captura; correções em posts alheios
+    // continuam usando a ação separada, restrita a admins e moderadores.
+    $('postSpeciesChooser').hidden = false; $('postSpeciesReadonly').hidden = true;
     $('postSpeciesReadonlyName').textContent = post.speciesName || 'Espécie não informada';
     $('postTitle').textContent = 'Editar publicação'; $('postSubmit').textContent = 'Salvar alterações';
     $('postNoScore').closest('.post-noscore').hidden = true;
@@ -5461,7 +5463,7 @@ startupDone = true;
         const original = posts.find(p => p.id === job.editId);
         if (!original || original.user !== currentUser()) throw new Error('Publicação não encontrada.');
         const speciesChanged = original.speciesId !== sp.id, photoChanged = !!job.image && !!job.audit && job.image !== (original.photo || job.origPhoto);
-        if (speciesChanged && !isAdmin()) throw new Error('Somente administradores podem alterar a espécie da publicação.');
+        if (speciesChanged && !isAdmin() && original.user !== currentUser()) throw new Error('Só é possível alterar a espécie da própria publicação.');
         const updated = { ...original, place, captureDate, caption: job.caption };
         if (munCode) updated.mun = munCode; else delete updated.mun;
         let media = null;
