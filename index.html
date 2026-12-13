@@ -5463,7 +5463,6 @@ startupDone = true;
         const original = posts.find(p => p.id === job.editId);
         if (!original || original.user !== currentUser()) throw new Error('Publicação não encontrada.');
         const speciesChanged = original.speciesId !== sp.id, photoChanged = !!job.image && !!job.audit && job.image !== (original.photo || job.origPhoto);
-        if (speciesChanged && !isAdmin() && original.user !== currentUser()) throw new Error('Só é possível alterar a espécie da própria publicação.');
         const updated = { ...original, place, captureDate, caption: job.caption };
         if (munCode) updated.mun = munCode; else delete updated.mun;
         let media = null;
@@ -5471,13 +5470,17 @@ startupDone = true;
         if (speciesChanged) { updated.speciesId = sp.id; updated.speciesName = sp.name; updated.points = sp.points; }
         // hora da foto (metadados) acompanha a foto nova; tamanho informado pelo pescador
         if (photoChanged) { const ct = captureTimeOf(job.audit); if (ct) updated.captureTime = ct; else delete updated.captureTime; }
-        const sizeChanged = (Number(original.size) || 0) !== (job.size || 0);
         if (job.size) updated.size = job.size; else delete updated.size;
-        // Trocar a espécie, a foto ou o tamanho exige nova validação (a análise anterior valia para os dados antigos)
-        if (speciesChanged || photoChanged || sizeChanged) {
-          revalidate = !noScore && original.status !== 'pending';
-          autoRejectedReason = photoChanged ? autoRejectReason(job.audit, updated.captureDate) : '';
-          updated.status = noScore || autoRejectedReason ? 'unscored' : 'pending';
+        // Só a troca de espécie exige aprovação manual. Outros campos mantêm o status;
+        // uma foto inválida pode ser desclassificada automaticamente.
+        autoRejectedReason = photoChanged ? autoRejectReason(job.audit, updated.captureDate) : '';
+        if (speciesChanged) {
+          revalidate = true;
+          updated.status = 'pending';
+          delete updated.pointsOverride;
+          delete updated.reviewed; delete updated.reviewer;
+        } else if (photoChanged && autoRejectedReason) {
+          updated.status = 'unscored';
           delete updated.pointsOverride;
           delete updated.reviewed; delete updated.reviewer;
         }
@@ -5501,10 +5504,12 @@ startupDone = true;
       const editedId = job.editId;
       await loadPosts(); renderChampion(); renderAll();
       topProgress.done();
-      showToast(autoRejectedReason
-        ? `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>${esc(autoRejectedReason)}</small></div>`
-        : noScore ? `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>Publicada sem pontuar: não entra no ranking nem na carta.</small></div>`
-        : `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>${editedId ? (revalidate ? 'A foto, a espécie ou o tamanho mudou: a captura voltou para a validação de um administrador.' : 'Alterações salvas.') : autoApproved ? 'Foto dentro do prazo: a pontuação foi aprovada automaticamente.' : 'A pontuação será adicionada após a validação de um administrador.'}</small></div>`);
+      showToast(revalidate
+        ? `<div><b>Publicação atualizada</b><small>A espécie mudou e a captura foi enviada para aprovação de um administrador.</small></div>`
+        : autoRejectedReason
+          ? `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>${esc(autoRejectedReason)}</small></div>`
+          : noScore ? `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>Publicada sem pontuar: não entra no ranking nem na carta.</small></div>`
+          : `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>${editedId ? 'Alterações salvas.' : autoApproved ? 'Foto dentro do prazo: a pontuação foi aprovada automaticamente.' : 'A pontuação será adicionada após a validação de um administrador.'}</small></div>`);
     } catch(_) {
       topProgress.fail();
       const msg = `Não foi possível ${job.editId ? 'salvar as alterações' : 'publicar'}. Verifique a conexão e tente de novo; se persistir, use uma foto menor.`;
