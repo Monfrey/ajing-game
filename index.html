@@ -3825,8 +3825,8 @@ const fb = {
     const currentAwards = awardSnap.exists() ? awardSnap.data() : {}, claims = { ...(currentAwards.champs || {}) };
     const previous = claims[claimId], user = userSnap.data(), patch = {};
     const crowns = Array.isArray(user.championshipCrowns) ? user.championshipCrowns : [];
-    const crowned = !crowns.includes(champId);
-    if (crowned) patch.championshipCrowns = arrayUnion(champId);
+    const crowned = crowns.length !== 1 || crowns[0] !== champId;
+    if (crowned) patch.championshipCrowns = [champId];
     let claimed = false, repaired = false;
     if (!previous) {
       claims[claimId] = { ...clean(data), hookAwarded: true };
@@ -3848,7 +3848,7 @@ const fb = {
       C.users = { ...C.users, [uid]: {
         ...local,
         ...(patch.goldHooks !== undefined ? { goldHooks: patch.goldHooks } : {}),
-        ...(!crowns.includes(champId) ? { championshipCrowns: [...crowns, champId] } : {})
+        ...(patch.championshipCrowns ? { championshipCrowns: [...patch.championshipCrowns] } : {})
       } };
     }
     return { claimed, repaired, crowned, changed: Object.keys(patch).length > 0 };
@@ -5630,6 +5630,12 @@ startupDone = true;
   const latestChampion = () => getChamps().filter(c => c.settled && c.champion).sort((a, b) => b.end - a.end)[0] || null;
   // último campeonato com um campeão só (formato antigo): é o que o slide "Campeão da edição" mostra
   const latestSingleChampion = () => getChamps().filter(c => c.settled && c.champion && !Array.isArray(c.champions)).sort((a, b) => b.end - a.end)[0] || null;
+  let latestChampionshipWinners = new Set();
+  const refreshLatestChampionshipWinners = () => {
+    const latest = latestChampion();
+    latestChampionshipWinners = new Set(latest ? champTitles(latest).map(t => t.user).filter(Boolean) : []);
+  };
+  refreshLatestChampionshipWinners();
   /* ===== Temporadas do ranking: ciclos quente/frio (hemisfério sul) ===== */
   // Equinócios e solstícios pelo algoritmo de Jean Meeus (precisão de cerca de 1 minuto)
   const SEASON_COEF = [
@@ -7954,7 +7960,7 @@ startupDone = true;
     const k = n => root.querySelector(`[data-k="${n}"]`), mine = posts.filter(x => x.user === u && isPostScored(x));
     const pts = mine.reduce((s, x) => s + postPoints(x), 0), li = levelInfo(pts);
     const account = getUsers().find(x => x.username === u);
-    const crown = k('crown'); if (crown) crown.hidden = !(account && (account.seasonChampion || (Array.isArray(account.championshipCrowns) && account.championshipCrowns.length)));
+    const crown = k('crown'); if (crown) crown.hidden = !(account && (account.seasonChampion || latestChampionshipWinners.has(u)));
     const hookCount = Math.max(0, Math.min(999, Number.parseInt(account?.goldHooks, 10) || 0));
     const hooks = k('hooks'); if (hooks) { hooks.innerHTML = hooksHTML(hookCount); hooks.hidden = hookCount === 0; hooks.setAttribute('aria-label', hooksLabel(hookCount)); }
     // na carta aparece o nome de pescador (o nome de usuário do cadastro); o nome completo fica no perfil
@@ -7987,7 +7993,7 @@ startupDone = true;
   // Mini carta: substitui a foto dos membros nas páginas, com o emblema do nível no canto superior direito
   const miniCard = (u, size) => {
     const p = readProfileOf(u), name = displayName(u), li = levelInfo(userPoints(u)), photo = safeImageSrc(p.photo);
-    const account = getUsers().find(x => x.username === u), crowned = !!(account && (account.seasonChampion || (Array.isArray(account.championshipCrowns) && account.championshipCrowns.length))), hookCount = Math.max(0, Math.min(999, Number.parseInt(account && account.goldHooks, 10) || 0));
+    const account = getUsers().find(x => x.username === u), crowned = !!(account && (account.seasonChampion || latestChampionshipWinners.has(u))), hookCount = Math.max(0, Math.min(999, Number.parseInt(account && account.goldHooks, 10) || 0));
     return `<button type="button" class="mcard ${size || ''}${crowned ? ' has-crown' : ''}" data-card-user="${esc(u)}" aria-label="Ver carta de ${esc(name)}${li.cur ? ', nível ' + li.cur.n + ' ' + li.cur.name : ''}${crowned ? ', campeão' : ''}">
       <span class="mc-in"><span class="mc-art" ${photo ? `style="background-image:url('${photo}')"` : ''}>${photo ? '' : esc(name.charAt(0).toUpperCase())}</span><i></i><i></i></span>
       ${li.cur ? `<span class="mc-lvl">${emblem(li.cur, 'xs')}</span>` : ''}${crowned ? '<span class="mc-crown" aria-hidden="true"><svg viewBox="0 0 48 42"><path d="M4 10 14 18 23 4l9 14 12-8-5 26H9z"/></svg></span>' : ''}${hookCount ? `<span class="mc-hooks" aria-hidden="true">${hooksHTML(hookCount)}</span>` : ''}</button>`;
@@ -8915,6 +8921,7 @@ startupDone = true;
   const renderChampion = () => {
     // Sem posts carregados não há base para recalcular resultados; preserve os campeões já salvos.
     if (fb.postsLoaded()) settleChamps();
+    refreshLatestChampionshipWinners();
     renderHero();
     scheduleAutoAward();
     if (isAdmin()) syncMissingChampionThumbs().catch(err => console.warn('Miniaturas dos campeões:', err));
@@ -8940,6 +8947,7 @@ startupDone = true;
       const awards = readAutoAwards(), notes = [], users = getUsers();
       let awardsChanged = false, usersChanged = false, slidesChanged = false;
       const activeUser = name => users.find(u => u.username === name && u.active !== false);
+      const latest = latestChampion();
       const addHook = name => { const u = activeUser(name); if (u) { u.goldHooks = Math.max(0, Number(u.goldHooks) || 0) + 1; usersChanged = true; } };
       // --- última temporada encerrada ---
       if (rankAwardConfig.enabled) {
@@ -8967,7 +8975,7 @@ startupDone = true;
         }
       }
       // --- campeonatos encerrados nos últimos 120 dias ---
-      const recent = Date.now() - 120 * 864e5, repairCutoff = Date.now() - 2 * 864e5, latest = latestChampion();
+      const recent = Date.now() - 120 * 864e5, repairCutoff = Date.now() - 2 * 864e5;
       for (const c of getChamps().filter(c => champStatus(c) === 'ended' && c.settled && c.end >= recent).sort((a, b) => a.end - b.end)) {
         // campeonato com competições: um registro (e +1 insígnia) por título; sem competições: um registro por campeonato, como antes
         const multi = Array.isArray(c.champions);
@@ -9020,10 +9028,21 @@ startupDone = true;
           }
         }
       }
-      if (!awardsChanged) return;
+      // A coroa de campeonato representa somente os vencedores do campeonato mais recente.
+      // O histórico e as insígnias concedidas por campeonatos anteriores permanecem intactos.
+      const currentChampions = new Set(latest ? champTitles(latest).map(t => t.user).filter(Boolean) : []);
+      users.forEach(u => {
+        const current = Array.isArray(u.championshipCrowns) ? u.championshipCrowns : [];
+        const desired = currentChampions.has(u.username) ? [latest.id] : [];
+        if (current.length !== desired.length || current.some((id, i) => id !== desired[i])) {
+          u.championshipCrowns = desired;
+          usersChanged = true;
+        }
+      });
+      if (!awardsChanged && !usersChanged) return;
       if (usersChanged) writeJSON('ajing-users', users);
       if (slidesChanged) await saveSlides();
-      renderAll(); settleChamps(); renderHero();
+      renderAll(); settleChamps(); refreshLatestChampionshipWinners(); renderHero();
       if (isAdmin()) syncMissingChampionThumbs().catch(err => console.warn('Miniaturas dos campeões:', err));
       try { renderRankChampionHistory(); } catch (_) {}
       if (notes.length) showToast(`<div><b>Premiação automática</b><small>${notes.map(esc).join(' ')}</small></div>`);
@@ -9112,7 +9131,7 @@ startupDone = true;
     if (!failed) { box.hidden = true; showToast(`<div><b>Fotos otimizadas</b><small>${done} ${done === 1 ? 'publicação convertida' : 'publicações convertidas'}.</small></div>`); }
     else $('mediaMigrateText').textContent = `${done} convertidas, ${failed} com falha. Toque em Otimizar agora para tentar de novo.`;
   });
-  function renderAll() { renderMediaMigrate(); renderOrphanCount(); renderAward(); renderEvents(); updateUserChip(); renderProfile(); lazyRender('members', renderMembers); renderMyCaptures(); renderMemberMessages(); renderRequests(); const profSubnav = document.getElementById('profSubnav'); profSubnav.hidden = false; profSubnav.querySelector('[data-prof-sec="request"]').hidden = isAdmin(); if (isAdmin() && store.get('ajing-prof-sec', true) === 'request') showProfSec('card'); renderSpeciesSelect(); renderFeed(); lazyRender('species', renderSpecies); renderRanking(); lazyRender('admin', renderAdmin); lazyRender('admin', renderSlideAdmin); }
+  function renderAll() { refreshLatestChampionshipWinners(); renderMediaMigrate(); renderOrphanCount(); renderAward(); renderEvents(); updateUserChip(); renderProfile(); lazyRender('members', renderMembers); renderMyCaptures(); renderMemberMessages(); renderRequests(); const profSubnav = document.getElementById('profSubnav'); profSubnav.hidden = false; profSubnav.querySelector('[data-prof-sec="request"]').hidden = isAdmin(); if (isAdmin() && store.get('ajing-prof-sec', true) === 'request') showProfSec('card'); renderSpeciesSelect(); renderFeed(); lazyRender('species', renderSpecies); renderRanking(); lazyRender('admin', renderAdmin); lazyRender('admin', renderSlideAdmin); }
 
   /* ===== Atualização em tempo real ===== */
   // Mudanças feitas por outros membros chegam pelo Firestore; a tela só é redesenhada quando ninguém está digitando.
