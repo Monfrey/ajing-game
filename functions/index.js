@@ -6,7 +6,7 @@ const logger = require('firebase-functions/logger');
 
 initializeApp();
 const db = getFirestore();
-const REGION = 'us-central1';
+const REGION = 'southamerica-east1';
 const META = db.collection('config').doc('feedScoreMeta');
 const RANK_META = db.collection('config').doc('rankScoreMeta');
 const SCORE_FIELDS = ['user', 'speciesId', 'speciesName', 'points', 'pointsOverride', 'captureDate', 'created', 'status'];
