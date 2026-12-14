@@ -3109,7 +3109,7 @@ if (!FIREBASE_CONFIG.apiKey || /COLE_AQUI/.test(FIREBASE_CONFIG.apiKey)) {
 }
 
 const fbApp = initializeApp(FIREBASE_CONFIG), fbAuth = getAuth(fbApp);
-const SCORE_FUNCTIONS_REGION = 'us-central1';
+const SCORE_FUNCTIONS_REGION = 'southamerica-east1';
 const profileReadFresh = username => { try { return Date.now() - Number(localStorage.getItem('ajing-profile-read:' + encodeURIComponent(username)) || 0) < 900000; } catch (_) { return false; } };
 const markProfileReadFresh = username => { try { localStorage.setItem('ajing-profile-read:' + encodeURIComponent(username), String(Date.now())); } catch (_) {} };
 const loadMemberProfiles = async (usernames, force = false) => {
