@@ -3818,15 +3818,13 @@ const fb = {
     tx.set(ref, next); C.config = { ...C.config, autoAwards: next };
     return true;
   }),
-  claimChampionshipAward: (claimId, data, uid, champId, repairMissingHook = false) => runTransaction(fdb, async tx => {
+  claimChampionshipAward: (claimId, data, uid, repairMissingHook = false) => runTransaction(fdb, async tx => {
     const awardRef = fsDoc(fdb, 'config', 'autoAwards'), userRef = fsDoc(fdb, 'users', uid);
     const [awardSnap, userSnap] = await Promise.all([tx.get(awardRef), tx.get(userRef)]);
     if (!userSnap.exists()) return { claimed: false, repaired: false, changed: false };
     const currentAwards = awardSnap.exists() ? awardSnap.data() : {}, claims = { ...(currentAwards.champs || {}) };
     const previous = claims[claimId], user = userSnap.data(), patch = {};
-    const crowns = Array.isArray(user.championshipCrowns) ? user.championshipCrowns : [];
-    const crowned = crowns.length !== 1 || crowns[0] !== champId;
-    if (crowned) patch.championshipCrowns = [champId];
+    C.config = { ...C.config, autoAwards: currentAwards };
     let claimed = false, repaired = false;
     if (!previous) {
       claims[claimId] = { ...clean(data), hookAwarded: true };
@@ -3847,11 +3845,10 @@ const fb = {
       const local = C.users[uid] || {};
       C.users = { ...C.users, [uid]: {
         ...local,
-        ...(patch.goldHooks !== undefined ? { goldHooks: patch.goldHooks } : {}),
-        ...(patch.championshipCrowns ? { championshipCrowns: [...patch.championshipCrowns] } : {})
+        ...(patch.goldHooks !== undefined ? { goldHooks: patch.goldHooks } : {})
       } };
     }
-    return { claimed, repaired, crowned, changed: Object.keys(patch).length > 0 };
+    return { claimed, repaired, changed: Object.keys(patch).length > 0 };
   }),
   ensure: name => ensureCol(name),
   ensureOwn: (name, field, value) => ensureOwnCol(name, field, value),
@@ -8987,29 +8984,33 @@ startupDone = true;
           const award = { user: winner, name: c.name, title: t.title || '', at: Date.now(), source: 'auto' };
           if (!winner) {
             if (!awards.champs[t.claim]) {
-              awardsChanged = true;
-              await fb.claimAward('champs', t.claim, award);
+              const claimed = await fb.claimAward('champs', t.claim, award);
+              awards.champs[t.claim] = (C.config.autoAwards?.champs || {})[t.claim] || award;
+              if (claimed) awardsChanged = true;
             }
             continue;
           }
-          // A transação vincula a insígnia e a coroa ao título uma única vez, mesmo com dois admins conectados.
-          // Para o campeonato que acabou há até 48 horas, completa também uma concessão antiga que gravou o título
-          // mas não chegou a persistir a insígnia no perfil.
+          // Registros já completos ficam só em cache: não abrimos outra transação/leitura ao voltar ao site.
+          // Uma concessão incompleta só pode ser reparada nas primeiras 48 horas.
+          const previousClaim = awards.champs[t.claim];
+          const repairMissingHook = c.end >= repairCutoff;
+          if (previousClaim && (previousClaim.hookAwarded || !repairMissingHook)) continue;
+          // A transação impede duplicidade entre administradores e repara uma insígnia incompleta recente.
           const account = activeUser(winner), result = await fb.claimChampionshipAward(
-            t.claim, award, account.uid, c.id, c.end >= repairCutoff
+            t.claim, award, account.uid, repairMissingHook
           );
+          const savedClaim = (C.config.autoAwards?.champs || {})[t.claim];
+          if (savedClaim) awards.champs[t.claim] = savedClaim;
+          else if (result.claimed || result.repaired) awards.champs[t.claim] = { ...award, hookAwarded: true };
           if (result.changed) {
             awardsChanged = true;
             const saved = C.users[account.uid], listAccount = users.find(u => u.uid === account.uid);
             if (saved && listAccount) {
               if (saved.goldHooks !== undefined) listAccount.goldHooks = saved.goldHooks;
-              if (saved.championshipCrowns !== undefined) listAccount.championshipCrowns = saved.championshipCrowns;
             }
           }
           if (result.claimed || result.repaired) {
             notes.push(`${displayName(winner)} venceu ${t.title ? `"${t.title}" no campeonato` : 'o campeonato'} "${c.name}" e recebeu +1 insígnia.`);
-          } else if (result.crowned) {
-            notes.push(`${displayName(winner)} recebeu a coroa de campeão do campeonato "${c.name}".`);
           }
         }
         if (isLatest) {
