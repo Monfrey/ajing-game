@@ -1,0 +1,730 @@
+rules_version = '2';
+// Regras de segurança do Ajing Game (Cloud Firestore)
+// Cole todo este conteúdo em: Firestore Database › Regras › Publicar
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function hasAccount() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isActive() { return hasAccount() && me().get('active', true) != false; }
+    function isAdmin() { return isActive() && me().role == 'admin'; }
+    function isModerator() { return isActive() && me().role == 'moderator'; }
+    function myName() { return me().username; }
+    function validImage(value) {
+      return value is string
+        && value.size() <= 800000
+        && value.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$');
+    }
+    // Foto com hora posterior à chegada no servidor (mais de 2 min de folga) indica relógio do celular alterado:
+    // não pode ser aprovada automaticamente; vai para a validação de um administrador.
+    function validClockCheck() {
+      return !('captureTime' in request.resource.data)
+        || request.resource.data.status != 'approved'
+        || request.resource.data.captureTime <= request.time.toMillis() + 120000;
+    }
+    // createdAt: horário de chegada gravado pelo próprio servidor (vale para o prazo dos campeonatos, sem margem)
+    function validPostCreate(postId) {
+      return request.resource.data.keys().hasAll(['id', 'user', 'speciesId', 'speciesName', 'points', 'place', 'captureDate', 'caption', 'created', 'status'])
+        && request.resource.data.keys().hasOnly(['id', 'user', 'speciesId', 'speciesName', 'points', 'place', 'mun', 'captureDate', 'captureTime', 'size', 'caption', 'photo', 'photoV', 'created', 'createdAt', 'status', 'reviewed', 'reviewer'])
+        && validMun()
+        && validSize()
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time)
+        && validCaptureTime(postId)
+        && validClockCheck()
+        && validPostMediaCreate(postId)
+        && request.resource.data.id == postId
+        && request.resource.data.user == myName()
+        && request.resource.data.speciesId is string
+        && request.resource.data.speciesName is string
+        && request.resource.data.speciesName.size() <= 80
+        && request.resource.data.points is int
+        && request.resource.data.points >= 1
+        && request.resource.data.points <= 1000
+        && request.resource.data.place is string
+        && request.resource.data.place.size() <= 80
+        && request.resource.data.captureDate is string
+        && request.resource.data.captureDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() <= 300
+        && request.resource.data.created is int
+        && request.resource.data.created >= request.time.toMillis() - 86400000
+        && request.resource.data.created <= request.time.toMillis() + 60000
+        && request.resource.data.status in ['pending', 'unscored', 'approved']
+        && (request.resource.data.status != 'approved' || validAutoApproval(postId))
+        && (request.resource.data.status == 'approved' || !request.resource.data.keys().hasAny(['reviewed', 'reviewer']));
+    }
+    // Tamanho do peixe em cm (competições de maior e menor peixe): opcional, de 1 a 200
+    function validSize() {
+      return !('size' in request.resource.data)
+        || (request.resource.data['size'] is number && request.resource.data['size'] >= 1 && request.resource.data['size'] <= 200);
+    }
+    // Hora da foto (metadados): só pode ser a hora registrada na verificação da imagem gravada junto,
+    // e só quando a foto tem data original e não é captura de tela. Usada para validar capturas dos campeonatos.
+    function validCaptureTime(postId) {
+      return !('captureTime' in request.resource.data)
+        || (request.resource.data.captureTime is int
+          && validAuditTime(getAfter(/databases/$(database)/documents/postAudits/$(postId)).data, request.resource.data.captureTime));
+    }
+    function validAuditTime(audit, t) {
+      return audit.get('imageTime', -1) == t
+        && audit.get('dateUnverified', true) == false
+        && audit.get('possibleScreenshot', true) == false;
+    }
+    // Município da captura: código do IBGE (7 dígitos), opcional nas publicações antigas
+    function validMun() {
+      return !('mun' in request.resource.data)
+        || (request.resource.data.mun is int && request.resource.data.mun >= 1100000 && request.resource.data.mun <= 5399999);
+    }
+    // Foto da publicação: embutida no registro (formato antigo) ou em postPhotos/postThumbs, gravadas na mesma operação
+    function validPostMediaCreate(postId) {
+      return ('photo' in request.resource.data && validImage(request.resource.data.photo) && !('photoV' in request.resource.data))
+        || (!('photo' in request.resource.data)
+          && request.resource.data.photoV == 1
+          && validImage(getAfter(/databases/$(database)/documents/postPhotos/$(postId)).data.data)
+          && validImage(getAfter(/databases/$(database)/documents/postThumbs/$(postId)).data.data));
+    }
+    // Aprovação automática: só com os dados de verificação da foto gravados juntos, mostrando a data original
+    // da foto nos últimos 5 dias (até 6 dias em horas, por causa da contagem por dia) e sem sinais de captura de tela.
+    function validAutoApproval(postId) {
+      let audit = getAfter(/databases/$(database)/documents/postAudits/$(postId)).data;
+      return request.resource.data.reviewer == 'auto'
+        && request.resource.data.reviewed is int
+        && request.resource.data.reviewed >= request.time.toMillis() - 600000
+        && request.resource.data.reviewed <= request.time.toMillis() + 60000
+        && audit.dateUnverified == false
+        && audit.possibleScreenshot == false
+        && audit.oldImageDate == false
+        && audit.get('imageTime', 0) is int
+        && audit.get('imageTime', 0) >= request.time.toMillis() - 6 * 86400000
+        && audit.get('imageTime', 0) <= request.time.toMillis() + 86400000;
+    }
+    function validLikeChange() {
+      let before = resource.data.get('likes', []);
+      let after = request.resource.data.get('likes', []);
+      let removed = before.toSet().difference(after.toSet());
+      let added = after.toSet().difference(before.toSet());
+      return before is list
+        && after is list
+        && after.size() <= 5000
+        && after.toSet().size() == after.size()
+        && added.hasOnly([myName()])
+        && removed.hasOnly([myName()])
+        && added.size() + removed.size() == 1;
+    }
+    function validPostOwnerEdit(postId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let speciesChanged = request.resource.data.speciesId != resource.data.speciesId;
+      // A foto enviada continua validada nos documentos de mídia e auditoria.
+      let photoChanged = request.resource.data.get('photo', '') != resource.data.get('photo', '')
+        || request.resource.data.get('photoV', 0) != resource.data.get('photoV', 0);
+      // A hora da foto só muda junto com uma nova foto.
+      let captureTimeChanged = request.resource.data.get('captureTime', 0) != resource.data.get('captureTime', 0);
+      // Membros corrigem a espécie da própria captura, que volta à fila de aprovação.
+      // Edições de outros campos mantêm o estado atual da publicação.
+      return resource.data.user == myName()
+        && request.resource.data.id == postId
+        && request.resource.data.user == resource.data.user
+        && request.resource.data.created == resource.data.created
+        && changed.hasOnly(['photo', 'photoV', 'place', 'mun', 'captureDate', 'captureTime', 'size', 'caption', 'speciesId', 'speciesName', 'points', 'status', 'reviewed', 'reviewer', 'pointsOverride'])
+        && validSize()
+        && (!captureTimeChanged || (photoChanged && validCaptureTime(postId)))
+        && (('photo' in request.resource.data && validImage(request.resource.data.photo))
+          || (!('photo' in request.resource.data) && request.resource.data.get('photoV', 0) is int && request.resource.data.get('photoV', 0) >= 1
+            && (request.resource.data.get('photoV', 0) == resource.data.get('photoV', 0)
+              || (request.resource.data.get('photoV', 0) == resource.data.get('photoV', 0) + 1
+                && validImage(getAfter(/databases/$(database)/documents/postPhotos/$(postId)).data.data)
+                && validImage(getAfter(/databases/$(database)/documents/postThumbs/$(postId)).data.data)))))
+        && request.resource.data.place is string
+        && request.resource.data.place.size() <= 80
+        && validMun()
+        && request.resource.data.captureDate is string
+        && request.resource.data.captureDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() <= 300
+        && request.resource.data.speciesId is string
+        && request.resource.data.speciesName is string
+        && request.resource.data.speciesName.size() <= 80
+        && request.resource.data.points is int
+        && request.resource.data.points >= 1
+        && request.resource.data.points <= 1000
+        && (speciesChanged
+          ? request.resource.data.status == 'pending'
+            && request.resource.data.get('pointsOverride', null) == null
+            && request.resource.data.get('reviewed', null) == null
+            && request.resource.data.get('reviewer', null) == null
+          : request.resource.data.speciesName == resource.data.speciesName
+            && request.resource.data.points == resource.data.points
+            && (request.resource.data.status == resource.data.status
+              && request.resource.data.get('pointsOverride', null) == resource.data.get('pointsOverride', null)
+              && request.resource.data.get('reviewed', null) == resource.data.get('reviewed', null)
+              && request.resource.data.get('reviewer', null) == resource.data.get('reviewer', null)
+              || photoChanged
+                && request.resource.data.status == 'unscored'
+                && request.resource.data.get('pointsOverride', null) == null
+                && request.resource.data.get('reviewed', null) == null
+                && request.resource.data.get('reviewer', null) == null));
+    }
+    function validModeratorPostSpeciesEdit(postId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return isModerator()
+        && resource.data.user != myName()
+        && request.resource.data.id == postId
+        && request.resource.data.user == resource.data.user
+        && request.resource.data.created == resource.data.created
+        && changed.hasOnly(['speciesId', 'speciesName', 'points', 'pointsOverride'])
+        && request.resource.data.speciesId != resource.data.speciesId
+        && request.resource.data.speciesId is string
+        && request.resource.data.speciesId.size() > 0
+        && request.resource.data.speciesName is string
+        && request.resource.data.speciesName.size() > 0
+        && request.resource.data.speciesName.size() <= 80
+        && request.resource.data.points is int
+        && request.resource.data.points >= 1
+        && request.resource.data.points <= 1000
+        && request.resource.data.get('pointsOverride', null) == null;
+    }
+    function validModeratorChampionshipUpdate(champId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let requestPath = /databases/$(database)/documents/eventRequests/$(request.resource.data.get('moderationDecision', {}).get('requestId', ''));
+      let beforeRegs = resource.data.get('registrations', []);
+      let afterRegs = request.resource.data.get('registrations', []);
+      let beforeHistory = resource.data.get('registrationHistory', []);
+      let afterHistory = request.resource.data.get('registrationHistory', []);
+      let decision = request.resource.data.get('moderationDecision', {});
+      let lastHistory = afterHistory[afterHistory.size() - 1];
+      return isModerator()
+        && exists(requestPath)
+        && !existsAfter(requestPath)
+        && get(requestPath).data.get('champId', '') == champId
+        && get(requestPath).data.get('user', '') != myName()
+        && changed.hasOnly(['registrations', 'registrationHistory', 'moderationDecision'])
+        && decision.keys().hasOnly(['requestId', 'user', 'status', 'reviewed', 'reviewer'])
+        && decision.get('requestId', '') == request.resource.data.get('moderationDecision', {}).get('requestId', '')
+        && decision.get('user', '') == get(requestPath).data.user
+        && decision.get('status', '') in ['approved', 'rejected']
+        && decision.get('reviewer', '') == myName()
+        && decision.get('reviewed', 0) is int
+        && decision.get('reviewed', 0) >= request.time.toMillis() - 300000
+        && decision.get('reviewed', 0) <= request.time.toMillis() + 60000
+        && beforeRegs is list && afterRegs is list
+        && afterRegs.toSet().difference(beforeRegs.toSet()).hasOnly([get(requestPath).data.user])
+        && beforeRegs.toSet().difference(afterRegs.toSet()).size() == 0
+        && (decision.status == 'approved' || afterRegs == beforeRegs)
+        && (decision.status != 'approved' || afterRegs.hasAny([get(requestPath).data.user]))
+        && beforeHistory is list && afterHistory is list
+        && afterHistory.size() == beforeHistory.size() + 1
+        && afterHistory.hasAll(beforeHistory)
+        && lastHistory.get('id', '') == decision.get('requestId', '')
+        && lastHistory.get('user', '') == get(requestPath).data.user
+        && lastHistory.get('status', '') == decision.status
+        && lastHistory.get('reviewer', '') == myName()
+        && lastHistory.get('reviewed', 0) == decision.get('reviewed', 0);
+    }
+    function validModeratorEventRequestDelete(id) {
+      let champPath = /databases/$(database)/documents/championships/$(resource.data.get('champId', ''));
+      return isModerator()
+        && resource.data.get('user', '') != myName()
+        && existsAfter(champPath)
+        && getAfter(champPath).data.get('moderationDecision', {}).get('requestId', '') == id
+        && getAfter(champPath).data.get('moderationDecision', {}).get('user', '') == resource.data.user
+        && getAfter(champPath).data.get('moderationDecision', {}).get('reviewer', '') == myName();
+    }
+    function validEventRequestCreate(id) {
+      let data = request.resource.data;
+      return isActive()
+        && data.keys().hasAll(['id', 'user', 'created', 'champId'])
+        && data.keys().hasOnly(['id', 'user', 'created', 'champId'])
+        && data.id == id
+        && data.user is string
+        && data.user.size() > 0
+        && data.user.size() <= 30
+        && (data.user == myName() || isAdmin())
+        && data.created is int
+        && data.created > 0
+        && data.champId is string
+        && data.champId.size() > 0
+        && data.champId.size() <= 150;
+    }
+    function validModeratorSpeciesRequestUpdate(id) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let listPath = /databases/$(database)/documents/config/speciesList;
+      return isModerator()
+        && resource.data.status == 'pending'
+        && resource.data.user != myName()
+        && changed.hasOnly(['status', 'reason', 'reviewed', 'reviewer', 'speciesId', 'finalPoints'])
+        && request.resource.data.get('user', '') == resource.data.user
+        && request.resource.data.get('name', '') == resource.data.name
+        && request.resource.data.get('sci', '') == resource.data.sci
+        && request.resource.data.get('habitat', '') == resource.data.habitat
+        && request.resource.data.get('points', 0) == resource.data.points
+        && request.resource.data.get('created', 0) == resource.data.created
+        && request.resource.data.get('status', '') in ['approved', 'rejected']
+        && request.resource.data.get('reviewer', '') == myName()
+        && request.resource.data.get('reviewed', 0) is int
+        && request.resource.data.get('reviewed', 0) >= request.time.toMillis() - 300000
+        && request.resource.data.get('reviewed', 0) <= request.time.toMillis() + 60000
+        && (request.resource.data.status == 'approved'
+          ? existsAfter(listPath)
+            && getAfter(listPath).data.get('moderationApproval', {}).get('requestId', '') == id
+            && getAfter(listPath).data.get('moderationApproval', {}).get('reviewer', '') == myName()
+            && request.resource.data.get('speciesId', '') == getAfter(listPath).data.get('moderationApproval', {}).get('speciesId', '')
+            && request.resource.data.get('finalPoints', 0) == resource.data.points
+            && request.resource.data.get('reason', '') == ''
+          : request.resource.data.get('reason', '').size() <= 140
+            && request.resource.data.get('speciesId', null) == resource.data.get('speciesId', null)
+            && request.resource.data.get('finalPoints', null) == resource.data.get('finalPoints', null));
+    }
+    function validModeratorSpeciesListUpdate() {
+      let beforeList = resource.data.get('list', []);
+      let afterList = request.resource.data.get('list', []);
+      let approval = request.resource.data.get('moderationApproval', {});
+      let reqPath = /databases/$(database)/documents/speciesRequests/$(approval.get('requestId', ''));
+      return isModerator()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['list', 'masterBaseline', 'updated', 'moderationApproval'])
+        && beforeList is list && afterList is list
+        && afterList.size() == beforeList.size() + 1
+        && afterList.hasAll(beforeList)
+        && request.resource.data.get('masterBaseline', []) == afterList
+        && approval.keys().hasOnly(['requestId', 'speciesId', 'reviewer', 'reviewed'])
+        && request.resource.data.get('updated', 0) is int
+        && approval.get('reviewer', '') == myName()
+        && approval.get('requestId', '') is string
+        && approval.get('speciesId', '') is string
+        && approval.get('reviewed', 0) is int
+        && existsAfter(reqPath)
+        && getAfter(reqPath).data.get('status', '') == 'approved'
+        && getAfter(reqPath).data.get('speciesId', '') == approval.get('speciesId', '')
+        && getAfter(reqPath).data.get('reviewer', '') == myName()
+        && getAfter(reqPath).data.get('reviewed', 0) == approval.get('reviewed', 0)
+        && afterList.hasAny([{'id': approval.get('speciesId', ''), 'name': getAfter(reqPath).data.get('name', ''), 'sci': getAfter(reqPath).data.get('sci', ''), 'points': getAfter(reqPath).data.get('points', 0), 'habitat': getAfter(reqPath).data.get('habitat', '')}]);
+    }
+
+    // Projeção pública de usuários: não armazene e-mail, CPF, telefone ou nome completo aqui.
+    // Leitura pública é usada por rankings, cartões de membros e campeões para visitantes.
+    // Escritas de criação/edição só podem conter os campos públicos conhecidos.
+    match /users/{uid} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'username', 'role', 'active', 'seasonChampion', 'goldHooks', 'championshipCrowns'
+        ]);
+      allow delete: if isAdmin();
+    }
+    // Inscrições públicas ficam privadas; cada pessoa só consulta a própria solicitação.
+    match /memberApplications/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && !exists(/databases/$(database)/documents/users/$(uid))
+        && request.resource.data.keys().hasAll(['uid', 'username', 'fullName', 'city', 'state', 'cpf', 'phone', 'email', 'status', 'created', 'termsAcceptedAt', 'adultDeclarationAcceptedAt', 'sex', 'maritalStatus', 'fishingFrequency', 'modalities'])
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'fullName', 'city', 'state', 'cpf', 'phone', 'email', 'status', 'created', 'termsAcceptedAt', 'adultDeclarationAcceptedAt', 'sex', 'maritalStatus', 'fishingFrequency', 'modalities'])
+        && request.resource.data.uid == uid
+        && request.resource.data.username is string
+        && request.resource.data.username.size() >= 3
+        && request.resource.data.username.size() <= 30
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.fullName.size() <= 80
+        && request.resource.data.city is string
+        && request.resource.data.city.size() >= 1
+        && request.resource.data.city.size() <= 100
+        // Estado (UF) e data em que a pessoa aceitou o regulamento
+        && request.resource.data.state is string
+        && request.resource.data.state.matches('^[A-Z]{2}$')
+        && request.resource.data.termsAcceptedAt is int
+        // Data em que o candidato declarou ter 18 anos ou mais
+        && request.resource.data.adultDeclarationAcceptedAt is int
+        // Perfil de pescador
+        && request.resource.data.sex in ['M', 'F', 'O', 'N']
+        && request.resource.data.maritalStatus in ['solteiro', 'casado']
+        && request.resource.data.fishingFrequency in ['ocasional', 'diario', 'semanal', 'mensal']
+        && request.resource.data.modalities is list
+        && request.resource.data.modalities.size() >= 1
+        && request.resource.data.modalities.size() <= 5
+        && request.resource.data.modalities.hasOnly(['ajing', 'ultralight', 'light', 'shore-jigging', 'surfcasting'])
+        && request.resource.data.cpf is string
+        && request.resource.data.cpf.matches('^[0-9]{11}$')
+        // Telefone com DDD: 10 dígitos (fixo) ou 11 (celular)
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^[0-9]{10,11}$')
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 120
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.status == 'pending'
+        && request.resource.data.created is int;
+      allow update, delete: if isAdmin();
+    }
+    match /galleryAlbums/{albumId} {
+      allow read: if isActive();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['id', 'title', 'description', 'coverThumb', 'photoCount', 'created', 'updated'])
+        && request.resource.data.id == albumId
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+        && request.resource.data.description is string && request.resource.data.description.size() <= 180
+        && validImage(request.resource.data.coverThumb)
+        && request.resource.data.photoCount == 0
+        && request.resource.data.created is number
+        && request.resource.data.updated is number;
+      allow update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['id', 'title', 'description', 'coverThumb', 'photoCount', 'created', 'updated'])
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.created == resource.data.created
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'coverThumb', 'photoCount', 'updated'])
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+        && request.resource.data.description is string && request.resource.data.description.size() <= 180
+        && validImage(request.resource.data.coverThumb)
+        && request.resource.data.photoCount is number && request.resource.data.photoCount >= 0
+        && request.resource.data.updated is number;
+      allow delete: if isAdmin();
+
+      match /photos/{photoId} {
+        allow read: if isActive();
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly(['id', 'caption', 'thumb', 'created'])
+          && request.resource.data.id == photoId
+          && request.resource.data.caption is string && request.resource.data.caption.size() <= 100
+          && validImage(request.resource.data.thumb)
+          && request.resource.data.created is number;
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+      match /photoFiles/{photoId} {
+        allow read: if isActive();
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly(['data', 'created'])
+          && validImage(request.resource.data.data)
+          && request.resource.data.created is number;
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }    match /species/{id}         { allow read: if true; allow write: if isAdmin(); }
+    match /speciesPhotos/{id}   { allow read: if true; allow write: if isAdmin(); }
+    match /levelIcons/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['data'])
+        && validImage(request.resource.data.data);
+      allow delete: if isAdmin();
+    }
+    // Campeonatos: só administradores gravam. Nas competições, cada espécie aponta para uma única categoria
+    // (mapa speciesIndex: espécie → competição:categoria), então a mesma espécie não pode estar em duas categorias.
+    match /championships/{id} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && request.resource.data.get('competitions', []) is list
+        && request.resource.data.get('competitions', []).size() <= 20
+        && request.resource.data.get('speciesIndex', {}) is map
+        && request.resource.data.get('speciesIndex', {}).size() <= 2000
+        && request.resource.data.get('metaRule', false) is bool
+        && request.resource.data.get('champions', []) is list;
+      allow update: if (isAdmin()
+        && request.resource.data.get('competitions', []) is list
+        && request.resource.data.get('competitions', []).size() <= 20
+        && request.resource.data.get('speciesIndex', {}) is map
+        && request.resource.data.get('speciesIndex', {}).size() <= 2000
+        && request.resource.data.get('metaRule', false) is bool
+        && request.resource.data.get('champions', []) is list)
+        || validModeratorChampionshipUpdate(id);
+      allow delete: if isAdmin();
+    }
+    match /banners/{id}         { allow read: if true; allow write: if isAdmin(); }
+    match /rankHistory/{id}     { allow read: if true; allow write: if isAdmin(); }
+    match /slides/{id}          { allow read: if true; allow write: if isAdmin(); }
+    match /config/{id}          { allow read: if true; allow write: if (isAdmin() && id != 'feedScoreMeta' && id != 'rankScoreMeta') || (id == 'speciesList' && validModeratorSpeciesListUpdate()); }
+    // Resumos públicos de pontuação usados pelo feed paginado. Só Cloud Functions (Admin SDK) grava estes dados.
+    match /scoreSummaries/{username} {
+      allow read: if isActive();
+      allow write: if false;
+    }
+    // Linhas compactas do ranking: não incluem o mapa por publicação dos resumos do feed.
+    match /rankSummaries/{username} {
+      allow read: if isActive();
+      allow write: if false;
+    }
+    match /siteContentItems/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /partners/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll(['id', 'name', 'url', 'photo', 'order'])
+        && request.resource.data.keys().hasOnly(['id', 'name', 'url', 'photo', 'order'])
+        && request.resource.data.id == id
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.url is string
+        && request.resource.data.url.size() <= 500
+        && (request.resource.data.url == '' || request.resource.data.url.matches('^https?://[^ ]+$'))
+        && validImage(request.resource.data.photo)
+        && request.resource.data.order is int
+        && request.resource.data.order >= 0;
+      allow delete: if isAdmin();
+    }
+
+    // Perfil e foto original: o próprio membro ou um administrador
+    match /profiles/{username} {
+      allow read: if true;
+      allow write: if isAdmin() || (isActive() && myName() == username
+        && request.resource.data.keys().hasAll(['name', 'location', 'bio', 'photo', 'social'])
+        && request.resource.data.keys().hasOnly(['name', 'fishingName', 'location', 'bio', 'photo', 'social', 'portfolioSpecies', 'portfolioPosts'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.get('fishingName', '') is string
+        && request.resource.data.get('fishingName', '').size() <= 50
+        && request.resource.data.location is string
+        && request.resource.data.location.size() <= 100
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() <= 100
+        && request.resource.data.photo is string
+        && (request.resource.data.photo == '' || validImage(request.resource.data.photo))
+        && request.resource.data.social is map
+        && request.resource.data.get('portfolioSpecies', []) is list
+        && request.resource.data.get('portfolioSpecies', []).size() <= 100
+        && request.resource.data.get('portfolioSpecies', []).toSet().size() == request.resource.data.get('portfolioSpecies', []).size()
+        && request.resource.data.get('portfolioPosts', {}) is map
+        && request.resource.data.get('portfolioPosts', {}).size() <= 100);
+    }
+    match /photoSources/{username} {
+      allow read, write: if isAdmin() || (isActive() && myName() == username);
+    }
+    // CPF e telefone não ficam no perfil público; só o próprio membro e administradores podem lê-los.
+    // O membro informa os dois uma única vez; depois disso, só administradores podem alterá-los.
+    match /privateProfiles/{uid} {
+      function validPrivate() {
+        return request.resource.data.keys().hasAll(['cpf', 'phone'])
+          && request.resource.data.keys().hasOnly(['cpf', 'phone', 'sex', 'maritalStatus', 'fishingFrequency', 'modalities', 'adultDeclarationAcceptedAt'])
+          && (!request.resource.data.keys().hasAny(['adultDeclarationAcceptedAt']) || request.resource.data.adultDeclarationAcceptedAt is int)
+          && request.resource.data.get('sex', '') in ['', 'M', 'F', 'O', 'N']
+          && request.resource.data.get('maritalStatus', '') in ['', 'solteiro', 'casado']
+          && request.resource.data.get('fishingFrequency', '') in ['', 'ocasional', 'diario', 'semanal', 'mensal']
+          && request.resource.data.get('modalities', []) is list
+          && request.resource.data.get('modalities', []).size() <= 5
+          && request.resource.data.get('modalities', []).hasOnly(['ajing', 'ultralight', 'light', 'shore-jigging', 'surfcasting'])
+          && request.resource.data.cpf is string
+          && request.resource.data.cpf.matches('^[0-9]{11}$')
+          && request.resource.data.phone is string
+          && request.resource.data.phone.matches('^[0-9]{10,11}$');
+      }
+      allow read: if isAdmin() || (isActive() && request.auth.uid == uid);
+      allow create: if isAdmin() || (isActive() && request.auth.uid == uid && validPrivate());
+      allow update: if isAdmin() || (isActive() && request.auth.uid == uid && validPrivate()
+        && request.resource.data.get('adultDeclarationAcceptedAt', null) == resource.data.get('adultDeclarationAcceptedAt', null)
+        && (resource.data.get('cpf', '') == '' || request.resource.data.cpf == resource.data.cpf)
+        && (resource.data.get('phone', '') == '' || request.resource.data.phone == resource.data.phone));
+      allow delete: if isAdmin();
+    }
+
+    // Publicações do Social Fish
+    match /posts/{id} {
+      allow read: if true;
+      // 'pending' = aguarda validação; 'unscored' = publicada sem pontuar (não entra no ranking)
+      allow create: if isActive()
+        && validPostCreate(id);
+      allow update: if isAdmin()
+        || (isActive() && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']) && validLikeChange())
+          || validPostOwnerEdit(id)
+        ))
+        || validModeratorPostSpeciesEdit(id);
+      allow delete: if isAdmin() || (isActive() && resource.data.user == myName());
+    }
+
+    // Fotos das publicações (foto completa e miniatura do feed). Qualquer pessoa vê; o dono grava junto com a
+    // publicação (criação ou troca de foto, com a versão photoV); administradores gravam na conversão.
+    function validPostMediaWrite(postId) {
+      let after = getAfter(/databases/$(database)/documents/posts/$(postId)).data;
+      return request.resource.data.keys().hasOnly(['data', 'v', 'owner'])
+        && validImage(request.resource.data.data)
+        && request.resource.data.v is int
+        && (isAdmin() || (isActive()
+          && request.resource.data.owner == myName()
+          && after.user == myName()
+          && after.get('photoV', 0) == request.resource.data.v
+          && (!exists(/databases/$(database)/documents/posts/$(postId))
+            || get(/databases/$(database)/documents/posts/$(postId)).data.get('photoV', 0) != request.resource.data.v)));
+    }
+    match /postPhotos/{postId} {
+      allow read: if true;
+      allow create, update: if validPostMediaWrite(postId);
+      allow delete: if isAdmin() || (isActive() && (resource == null || resource.data.owner == myName()));
+    }
+    match /postThumbs/{postId} {
+      allow read: if true;
+      allow create, update: if validPostMediaWrite(postId);
+      allow delete: if isAdmin() || (isActive() && (resource == null || resource.data.owner == myName()));
+    }
+
+    // Sinais privados da imagem original: somente administradores leem; o dono registra junto da publicação.
+    match /postAudits/{postId} {
+      allow read: if isAdmin();
+      allow create: if isActive()
+        && request.resource.data.owner == myName()
+        && request.resource.data.keys().hasAll(['owner', 'fileType', 'fileSize', 'imageDate', 'software', 'possibleScreenshot', 'oldImageDate', 'dateUnverified'])
+        && request.resource.data.keys().hasOnly(['owner', 'fileType', 'fileSize', 'imageDate', 'imageTime', 'software', 'possibleScreenshot', 'oldImageDate', 'dateUnverified', 'reviewReason', 'reviewed', 'reviewer'])
+        && request.resource.data.get('imageTime', 0) is int
+        && request.resource.data.fileType is string && request.resource.data.fileType.size() <= 40
+        && request.resource.data.fileSize is int && request.resource.data.fileSize >= 0 && request.resource.data.fileSize <= 250000000
+        && request.resource.data.imageDate is string && request.resource.data.imageDate.size() <= 40
+        && request.resource.data.software is string && request.resource.data.software.size() <= 120
+        && request.resource.data.possibleScreenshot is bool
+        && request.resource.data.oldImageDate is bool
+        && request.resource.data.dateUnverified is bool
+        && getAfter(/databases/$(database)/documents/posts/$(postId)).data.user == myName();
+      allow update: if isAdmin() || (isActive()
+        && resource.data.owner == myName()
+        && request.resource.data.owner == myName()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fileType', 'fileSize', 'imageDate', 'imageTime', 'software', 'possibleScreenshot', 'oldImageDate', 'dateUnverified'])
+        && (getAfter(/databases/$(database)/documents/posts/$(postId)).data.get('photo', '') != get(/databases/$(database)/documents/posts/$(postId)).data.get('photo', '')
+          || getAfter(/databases/$(database)/documents/posts/$(postId)).data.get('photoV', 0) != get(/databases/$(database)/documents/posts/$(postId)).data.get('photoV', 0))
+        && getAfter(/databases/$(database)/documents/posts/$(postId)).data.user == myName());
+      // Publicações anteriores à verificação de foto não têm este registro; a exclusão não pode falhar por isso.
+      allow delete: if isAdmin() || (isActive() && (resource == null || resource.data.owner == myName()));
+    }
+
+    // Caixa privada: o membro lê suas mensagens, marca como lidas e pode excluí-las.
+    match /memberMessages/{username}/messages/{messageId} {
+      allow read: if isAdmin() || (isActive() && myName() == username);
+      allow create: if isAdmin();
+      allow delete: if isAdmin() || (isActive() && myName() == username);
+      allow update: if isAdmin() || (isActive() && myName() == username
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool);
+    }
+
+    // Inscrições: o membro consulta apenas as próprias; admins e moderadores fazem a análise.
+    match /eventRequests/{id} {
+      allow read: if isAdmin() || isModerator() || (isActive() && resource.data.user == myName());
+      allow create: if validEventRequestCreate(id);
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || validModeratorEventRequestDelete(id);
+    }
+    match /speciesRequests/{id} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && request.resource.data.user == myName()
+        && request.resource.data.id == id
+        && request.resource.data.keys().hasAll(['id', 'user', 'name', 'sci', 'habitat', 'points', 'status', 'created'])
+        && request.resource.data.keys().hasOnly(['id', 'user', 'name', 'sci', 'habitat', 'points', 'status', 'created'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.sci is string
+        && request.resource.data.sci.size() <= 80
+        && request.resource.data.habitat in ['salt', 'fresh', 'both']
+        && request.resource.data.points is int
+        && request.resource.data.points >= 1
+        && request.resource.data.points <= 1000
+        && request.resource.data.status == 'pending'
+        && request.resource.data.created is int
+        && request.resource.data.created >= 0
+        && request.resource.data.created <= request.time.toMillis() + 60000
+        && validImage(getAfter(/databases/$(database)/documents/requestPhotos/$(id)).data.data);
+      allow update: if isAdmin() || validModeratorSpeciesRequestUpdate(id);
+      allow delete: if isAdmin();
+    }
+    match /requestPhotos/{id} {
+      allow read: if isActive();
+      allow create: if request.resource.data.keys().hasOnly(['data'])
+        && validImage(request.resource.data.data)
+        && (isAdmin() || (isActive()
+          && getAfter(/databases/$(database)/documents/speciesRequests/$(id)).data.user == myName()
+          && getAfter(/databases/$(database)/documents/speciesRequests/$(id)).data.status == 'pending'));
+      allow update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['data'])
+        && validImage(request.resource.data.data);
+      allow delete: if isAdmin();
+    }
+
+    // E-mail de cada conta (usado para enviar o link de redefinição de senha)
+    match /private/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
+    // Fila de e-mails: só administradores podem criar mensagens de aprovação ou recusa.
+    match /mail/{id} {
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll(['to', 'message'])
+        && request.resource.data.keys().hasOnly(['to', 'message'])
+        && request.resource.data.to is string
+        && request.resource.data.to.size() <= 120
+        && request.resource.data.message is map
+        && request.resource.data.message.keys().hasAll(['subject', 'text'])
+        && request.resource.data.message.keys().hasOnly(['subject', 'text'])
+        && request.resource.data.message.subject is string
+        && request.resource.data.message.subject.size() <= 160
+        && request.resource.data.message.text is string
+        && request.resource.data.message.text.size() <= 2000;
+      allow read, update, delete: if false;
+    }
+
+    // Formulário público de contato. Somente administradores consultam e marcam mensagens como lidas.
+    match /contactMessages/{id} {
+      allow create: if request.resource.data.keys().hasAll(['id', 'fullName', 'email', 'phone', 'subject', 'message', 'created', 'read'])
+        && request.resource.data.keys().hasOnly(['id', 'fullName', 'email', 'phone', 'subject', 'message', 'created', 'read'])
+        && request.resource.data.id == id
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.fullName.size() <= 100
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 160
+        && request.resource.data.email == request.resource.data.email.lower()
+        && request.resource.data.email.matches('^[^ @/]+@[^ @/]+\\.[^ @/]+$')
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^[0-9+() .-]{8,24}$')
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() >= 1
+        && request.resource.data.subject.size() <= 120
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 10
+        && request.resource.data.message.size() <= 3000
+        && request.resource.data.created is int
+        && request.resource.data.created >= request.time.toMillis() - 60000
+        && request.resource.data.created <= request.time.toMillis() + 60000
+        && existsAfter(/databases/$(database)/documents/contactRateLimits/$(request.resource.data.email))
+        && getAfter(/databases/$(database)/documents/contactRateLimits/$(request.resource.data.email)).data.email == request.resource.data.email
+        && getAfter(/databases/$(database)/documents/contactRateLimits/$(request.resource.data.email)).data.lastSent == request.resource.data.created
+        && getAfter(/databases/$(database)/documents/contactRateLimits/$(request.resource.data.email)).data.messageId == id
+        && request.resource.data.read == false;
+      allow read: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+      allow delete: if isAdmin();
+    }
+
+    // Limite de uma mensagem por e-mail a cada 10 minutos.
+    // A gravação só é válida junto com a mensagem correspondente, na mesma operação atômica.
+    match /contactRateLimits/{emailKey} {
+      function validEmailKey() {
+        return request.resource.data.email is string
+          && request.resource.data.email == emailKey
+          && emailKey.size() <= 160
+          && emailKey == emailKey.lower()
+          && emailKey.matches('^[^ @/]+@[^ @/]+\\.[^ @/]+$');
+      }
+      function matchingContactMessage() {
+        let messageId = request.resource.data.messageId;
+        let messagePath = /databases/$(database)/documents/contactMessages/$(messageId);
+        return messageId is string
+          && messageId.matches('^[A-Za-z0-9_-]{1,128}$')
+          && existsAfter(messagePath)
+          && getAfter(messagePath).data.id == messageId
+          && getAfter(messagePath).data.email == emailKey
+          && getAfter(messagePath).data.created == request.resource.data.lastSent;
+      }
+      function validRateLimitShape() {
+        return request.resource.data.keys().hasAll(['email', 'lastSent', 'messageId'])
+          && request.resource.data.keys().hasOnly(['email', 'lastSent', 'messageId'])
+          && request.resource.data.lastSent is int
+          && request.resource.data.lastSent >= request.time.toMillis() - 60000
+          && request.resource.data.lastSent <= request.time.toMillis() + 60000
+          && validEmailKey()
+          && matchingContactMessage();
+      }
+      allow create: if validRateLimitShape();
+      allow update: if validRateLimitShape()
+        && request.resource.data.lastSent >= resource.data.lastSent + 600000;
+      allow read, delete: if false;
+    }
+  }
+}

@@ -1948,6 +1948,11 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
 
 /* marcador do fim do feed (dispara o carregamento automático) */
 #feedMore{min-height:2px}
+.feed-opt-setup{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;margin:0 0 10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2);font-size:.84rem;color:var(--muted)}
+.feed-opt-setup p{margin:0;line-height:1.4}
+@media(max-width:620px){.feed-opt-setup{align-items:flex-start;flex-direction:column;gap:8px}}
+.feed-refresh{flex:none;width:38px;height:38px;padding:0;display:inline-grid;place-items:center}
+.feed-refresh svg{width:17px;height:17px}
 
 /* tamanho informado na captura (campeonatos) */
 .post-size{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:var(--ds-soft,var(--surface-2));font-size:.76rem;font-weight:700;white-space:nowrap;margin-left:6px}
@@ -2383,8 +2388,9 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
           <div id="memberPortfolio" hidden></div>
         </section>
         <section class="panel social" role="tabpanel" data-panel="social" hidden>
-          <div class="panel-head social-head"><h3 class="sr-only">Social Fish</h3><label class="feed-search" id="feedSearchBox" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input id="feedSearch" type="search" placeholder="Buscar por membro ou peixe" aria-label="Buscar publicações por membro ou nome do peixe"><button id="feedSearchClear" type="button" hidden>Limpar</button></label></div>
+          <div class="panel-head social-head"><h3 class="sr-only">Social Fish</h3><label class="feed-search" id="feedSearchBox" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input id="feedSearch" type="search" placeholder="Buscar por membro ou peixe" aria-label="Buscar publicações por membro ou nome do peixe"><button id="feedSearchClear" type="button" hidden>Limpar</button></label><button class="btn btn-ghost feed-refresh" id="feedRefresh" type="button" aria-label="Atualizar feed" title="Atualizar feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg></button></div>
           <div class="top-progress" id="topProgress" aria-hidden="true"><span></span></div>
+          <div class="feed-opt-setup" id="feedScoreSetup" hidden><p>O feed continua carregando o histórico completo até os resumos serem preparados. Depois da implantação das Functions, execute esta preparação uma vez.</p><button class="btn btn-ghost" id="feedScoreSetupBtn" type="button">Preparar paginação</button></div>
           <div class="timeline">
             <div class="feed is-loading" id="feed"></div>
             <div class="feed-more" id="feedMore" role="status" aria-live="polite" hidden><span id="feedMoreLabel"></span></div>
@@ -3103,6 +3109,62 @@ if (!FIREBASE_CONFIG.apiKey || /COLE_AQUI/.test(FIREBASE_CONFIG.apiKey)) {
 }
 
 const fbApp = initializeApp(FIREBASE_CONFIG), fbAuth = getAuth(fbApp);
+const SCORE_FUNCTIONS_REGION = 'us-central1';
+const profileReadFresh = username => { try { return Date.now() - Number(localStorage.getItem('ajing-profile-read:' + encodeURIComponent(username)) || 0) < 900000; } catch (_) { return false; } };
+const markProfileReadFresh = username => { try { localStorage.setItem('ajing-profile-read:' + encodeURIComponent(username), String(Date.now())); } catch (_) {} };
+const loadMemberProfiles = async (usernames, force = false) => {
+  const names = [...new Set((usernames || []).filter(name => typeof name === 'string' && name.trim()))];
+  await Promise.all(names.map(async username => {
+    if (!force && profileReadFresh(username) && C.profiles[username]) return;
+    const ref = fsDoc(fdb, 'profiles', username);
+    let cached = null;
+    try { cached = await getDocFromCache(ref); } catch (_) {}
+    if (cached && cached.exists()) C.profiles = { ...C.profiles, [username]: cached.data() };
+    if (!force && profileReadFresh(username) && cached) return;
+    try {
+      const snap = await getDoc(ref);
+      C.profiles = { ...C.profiles, [username]: snap.exists() ? snap.data() : {} };
+      markProfileReadFresh(username);
+    } catch (error) {
+      if (!cached) throw error;
+    }
+  }));
+};
+const scoreSummaryReadFresh = username => { try { return Date.now() - Number(localStorage.getItem('ajing-score-summary-read:' + encodeURIComponent(username)) || 0) < 60000; } catch (_) { return false; } };
+const markScoreSummaryReadFresh = username => { try { localStorage.setItem('ajing-score-summary-read:' + encodeURIComponent(username), String(Date.now())); } catch (_) {} };
+const loadFeedScoreSummaries = async (usernames, force = false) => {
+  const names = [...new Set((usernames || []).filter(name => typeof name === 'string' && name.trim()))];
+  await Promise.all(names.map(async username => {
+    const key = encodeURIComponent(username), ref = fsDoc(fdb, 'scoreSummaries', key);
+    let cached = null;
+    try { cached = await getDocFromCache(ref); } catch (_) {}
+    if (cached && cached.exists()) C.scoreSummaries = { ...C.scoreSummaries, [key]: cached.data() };
+    if (!force && scoreSummaryReadFresh(username) && cached) return;
+    try {
+      const snap = await getDoc(ref);
+      if (snap.exists()) C.scoreSummaries = { ...C.scoreSummaries, [key]: snap.data() };
+      else { const next = { ...C.scoreSummaries }; delete next[key]; C.scoreSummaries = next; }
+      markScoreSummaryReadFresh(username);
+    } catch (error) { if (!cached) throw error; }
+  }));
+};
+let feedFunctionsApi = null;
+const rebuildFeedScoreSummaries = async () => {
+  if (!feedFunctionsApi) feedFunctionsApi = import('https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js');
+  const { getFunctions, httpsCallable } = await feedFunctionsApi;
+  const call = httpsCallable(getFunctions(fbApp, SCORE_FUNCTIONS_REGION), 'rebuildFeedScoreSummaries', { timeout: 540000 });
+  const response = await call({});
+  C.config = { ...C.config, feedScoreMeta: { ready: true, version: 1, postCount: response.data.posts, userCount: response.data.users } };
+  return response.data;
+};
+const ensureRankScoreSummaries = async () => {
+  if (!feedFunctionsApi) feedFunctionsApi = import('https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js');
+  const { getFunctions, httpsCallable } = await feedFunctionsApi;
+  const call = httpsCallable(getFunctions(fbApp, SCORE_FUNCTIONS_REGION), 'ensureRankScoreSummaries', { timeout: 540000 });
+  const response = await call({});
+  if (response.data.ready) C.config = { ...C.config, rankScoreMeta: { ready: true, version: 1, periodKey: response.data.periodKey } };
+  return response.data;
+};
 
 // Google Analytics: inicializa somente em navegadores compatíveis.
 // Não altera Authentication nem Firestore e evita falha em ambientes sem suporte.
@@ -3133,8 +3195,8 @@ const FIRST_COLS = PUBLIC_COLS.filter(name => !DEFERRED_COLS.includes(name) && n
 // Imagens usadas apenas na área autenticada não são baixadas para visitantes da página pública.
 const MEMBER_COLS = ['banners', 'eventRequests', 'speciesRequests', 'requestPhotos'];
 // Carregadas só quando uma tela precisa delas (economiza leituras do plano gratuito)
-const LAZY_COLS = ['postAudits', 'contactMessages', 'contactUnread'];
-const C = {}; [...PUBLIC_COLS, ...MEMBER_COLS, ...LAZY_COLS].forEach(n => { C[n] = {}; }); C.memberApplications = {}; C.speciesRequestsPending = {};
+const LAZY_COLS = ['postAudits', 'contactMessages', 'contactUnread', 'rankSummaries'];
+const C = {}; [...PUBLIC_COLS, ...MEMBER_COLS, ...LAZY_COLS].forEach(n => { C[n] = {}; }); C.memberApplications = {}; C.speciesRequestsPending = {}; C.scoreSummaries = {};
 C.postAudits = {}; C.memberMessages = {};
 const fbHooks = { refresh: null, notifications: null };
 const clean = x => JSON.parse(JSON.stringify(x ?? null));
@@ -3238,7 +3300,8 @@ const attachMember = async on => {
   if (!on) {
     attachNotificationListeners(false);
     MEMBER_COLS.forEach(n => dropCol(n));
-    ['memberMessages', 'memberApplications', 'speciesRequestsPending', 'postAudits', 'contactMessages', 'contactUnread'].forEach(dropCol);
+    ['memberMessages', 'memberApplications', 'speciesRequestsPending', 'postAudits', 'contactMessages', 'contactUnread', 'rankSummaries'].forEach(dropCol);
+    C.scoreSummaries = {};
     C.memberMessages = {}; C.memberApplications = {};
     return;
   }
@@ -3458,6 +3521,27 @@ const mediaWrites = (batch, id, owner, v, media) => {
 };
 const postsDB = {
   all: async () => Object.values(C.posts).map(p => ({ ...p })),
+  feedPage: async (cursor = null, pageSize = 15, force = false) => {
+    const parts = [fsCol(fdb, 'posts'), orderBy('created', 'desc')];
+    if (cursor) parts.push(startAfter(cursor));
+    parts.push(limit(pageSize));
+    const q = query(...parts);
+    let snap = null;
+    if (!cursor && !force) {
+      try {
+        const stamp = Number(localStorage.getItem('ajing-feed-first-page-read') || 0);
+        if (Date.now() - stamp < 60000) snap = await getDocsFromCache(q);
+      } catch (_) {}
+    }
+    if (!snap) snap = await getDocs(q);
+    if (!cursor) { try { localStorage.setItem('ajing-feed-first-page-read', String(Date.now())); } catch (_) {} }
+    gotData.posts = true;
+    return {
+      items: snap.docs.map(d => ({ ...docData('posts', d), id: d.id })),
+      cursor: snap.docs.length ? snap.docs[snap.docs.length - 1] : null,
+      hasMore: snap.size === pageSize
+    };
+  },
   media: postMedia,
   mediaCached: (id, v, size) => mediaResolved.get(mediaKey(id, v, size)) || '',
   // Converte uma publicação antiga (foto dentro do registro) para o formato com fotos separadas
@@ -3634,6 +3718,15 @@ const fb = {
   isShared: k => SHARED_KEYS.includes(k) || k.startsWith(PROFILE),
   read: fbRead, write: fbWrite, writeQuiet: fbWriteQuiet,
   postsDB, kvDB, setBlob, memberMessagesDB, galleryDB,
+  loadProfiles: (usernames, force) => loadMemberProfiles(usernames, force),
+  loadFeedScoreSummaries: (usernames, force) => loadFeedScoreSummaries(usernames, force),
+  rankSummary: username => C.rankSummaries[encodeURIComponent(String(username || '').trim())] || null,
+  ensureRankScoreSummaries,
+  rankScoreReady: periodKey => !!(C.config.rankScoreMeta && C.config.rankScoreMeta.ready === true && Number(C.config.rankScoreMeta.version) === 1 && (!periodKey || C.config.rankScoreMeta.periodKey === periodKey)),
+  releaseRankLive: () => { dropCol('rankSummaries'); if (!deferredLoaded) dropCol('profiles'); },
+  scoreSummary: username => C.scoreSummaries[encodeURIComponent(String(username || '').trim())] || null,
+  feedScoreReady: () => !!(C.config.feedScoreMeta && C.config.feedScoreMeta.ready === true && Number(C.config.feedScoreMeta.version) === 1),
+  rebuildFeedScoreSummaries,
   createSpeciesRequest,
   moderatorApproveSpeciesRequest: async request => {
     if (!fbIsModerator()) throw { code: 'permission-denied' };
@@ -4067,7 +4160,14 @@ startupDone = true;
   const reloadLevels = () => { LEVELS = normalizeLevels(readJSON(LEVEL_CONFIG_KEY, null)); };
   // 'unscored' = publicada sem pontuar (escolha do membro): fica no feed, mas não pontua
   const isPostScored = p => p.status !== 'pending' && p.status !== 'rejected' && p.status !== 'unscored';
-  const userPoints = u => posts.filter(p => p.user === u && isPostScored(p)).reduce((s, p) => s + postPoints(p), 0);
+  const userPoints = u => {
+    if (!fb.postsLoaded()) {
+      const summary = fb.scoreSummary(u) || fb.rankSummary(u);
+      if (summary && Number.isFinite(Number(summary.points))) return Number(summary.points);
+      if (fb.feedScoreReady()) return 0;
+    }
+    return posts.filter(p => p.user === u && isPostScored(p)).reduce((s, p) => s + postPoints(p), 0);
+  };
   // nível atual, próximo e progresso até o próximo
   const levelInfo = pts => {
     let cur = null; LEVELS.forEach(l => { if (pts >= l.min) cur = l; });
@@ -4185,7 +4285,7 @@ startupDone = true;
   // Publicações e configurações ficam no Firestore (veja a camada fb no início do script)
   const postsDB = fb.postsDB, kvDB = fb.kvDB;
   let posts = [];
-  const loadPosts = async () => { try { posts = (await postsDB.all() || []).sort((a, b) => b.created - a.created); } catch(_) { posts = []; } };
+  const loadPosts = async () => { try { posts = (await postsDB.all() || []).sort((a, b) => b.created - a.created); if (fb.postsLoaded()) { feedUsingPagination = false; feedHasNextPage = false; } } catch(_) { posts = []; } };
 
   // Em telas de toque, abrir um formulário não foca o campo sozinho (evita teclado e zoom inesperados)
   const touchScreen = () => window.matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -4547,7 +4647,28 @@ startupDone = true;
     if (name === 'members') requestAnimationFrame(() => { try { fitMemberCards(); } catch (_) {} });
     if (name === 'admin' && isAdmin() && (store.get('ajing-admin-sec', true) || 'carousel') === 'requests') { fb.ensureDeferred(); fb.ensure('postAudits'); }
     if (name === 'admin' && isModerator()) { fb.ensure('posts').then(async () => { await loadPosts(); renderModeratorTools(); }).catch(() => {}); }
-    if (name === 'social' && currentUser()) fb.scheduleDeferred();
+    if (name !== 'ranking' && currentUser()) fb.releaseRankLive();
+    if (name === 'social' && currentUser()) {
+      refreshFeedSetup();
+      if (fb.feedScoreReady()) loadFeedFirstPage(false);
+      else fb.scheduleDeferred();
+    }
+    if (name === 'ranking' && currentUser()) {
+      if (rankView === 'history' || rankScope === 'champ') {
+        fb.ensureDeferred().then(async () => { await loadPosts(); renderAll(); }).catch(() => {});
+      } else {
+        const season = currentRankSeason(), periodKey = season.continuous ? `continuous:${season.start}` : `${season.start}:${season.end}`;
+        const ready = fb.rankScoreReady(periodKey) ? Promise.resolve({ ready: true }) : fb.ensureRankScoreSummaries();
+        ready.then(async result => {
+          if (!result.ready) { setTimeout(() => { if (currentTabName() === 'ranking') showTab('ranking'); }, 1200); return; }
+          await Promise.all([fb.ensure('rankSummaries'), fb.ensure('profiles')]);
+          renderRanking();
+        }).catch(() => fb.ensureDeferred().then(async () => { await loadPosts(); renderAll(); }).catch(() => {}));
+      }
+    }
+    if (['members', 'profile', 'events', 'admin'].includes(name) && currentUser()) {
+      fb.ensureDeferred().then(async () => { await loadPosts(); renderAll(); }).catch(() => {});
+    }
     if (name === 'events' && currentUser()) {
       Promise.all([fb.ensure('banners'), isAdmin() ? fb.ensure('eventRequests') : fb.ensureOwn('eventRequests', 'user', currentUser())])
         .then(() => { if (currentTabName() === 'events') renderEvents(); }).catch(() => {});
@@ -4580,10 +4701,11 @@ startupDone = true;
     const name = t.dataset.tab, from = currentTabName();
     if (name === 'social') navToFloor();
     else if (from !== name && !membersPage.hidden) navPush({ kind: 'tab', back: () => showTab(from) });
+    if (name === 'ranking') resetTabHome(name);
     showTab(name); toTop();
-    resetTabHome(name);
+    if (name !== 'ranking') resetTabHome(name);
   }));
-  document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { const from = currentTabName(); if (from !== b.dataset.goto && !membersPage.hidden) navPush({ kind: 'tab', back: () => showTab(from) }); showTab(b.dataset.goto); toTop(); if (b.dataset.gotoSec) showAdminSec(b.dataset.gotoSec); if (b.dataset.gotoProf) showProfSec(b.dataset.gotoProf); }));
+  document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { const from = currentTabName(); if (from !== b.dataset.goto && !membersPage.hidden) navPush({ kind: 'tab', back: () => showTab(from) }); if (b.dataset.goto === 'ranking') resetTabHome('ranking'); showTab(b.dataset.goto); toTop(); if (b.dataset.gotoSec) showAdminSec(b.dataset.gotoSec); if (b.dataset.gotoProf) showProfSec(b.dataset.gotoProf); }));
 
   /* ===== Chip do usuário ===== */
   const avatarHTML = (u, cls) => {
@@ -5043,6 +5165,7 @@ startupDone = true;
   const feedCols = () => matchMedia('(max-width:620px)').matches ? 2 : matchMedia('(max-width:900px)').matches ? 4 : 5;
   const feedPageSize = () => { const c = feedCols(); return c * Math.floor(15 / c); };
   let feedQuery = '', feedShownCount = feedPageSize();
+  let feedCursor = null, feedHasNextPage = false, feedPageLoading = false, feedUsingPagination = false, feedSearchLoading = false;
   const normalizeFeedSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const feedSpeciesSearchMatches = (value, query) => {
     const terms = normalizeFeedSearch(query).split(/[^a-z0-9]+/).filter(Boolean);
@@ -5052,6 +5175,54 @@ startupDone = true;
   const feedPostMatchesSearch = (post, query) =>
     [post.user, displayName(post.user)].some(value => normalizeFeedSearch(value).includes(query)) || feedSpeciesSearchMatches(post.speciesName, query);
   const feedRenderCache = new Map();
+  const loadFeedFirstPage = async (force = false) => {
+    if (fb.postsLoaded() || !fb.feedScoreReady()) { fb.scheduleDeferred(); return; }
+    if (feedPageLoading) return;
+    feedPageLoading = true; feedUsingPagination = true; $('feed').classList.add('is-loading');
+    try {
+      const page = await fb.postsDB.feedPage(null, feedPageSize(), force);
+      const next = Object.fromEntries(page.items.map(post => [post.id, post]));
+      C.posts = next; posts = page.items.sort((a, b) => b.created - a.created);
+      feedCursor = page.cursor; feedHasNextPage = page.hasMore; feedShownCount = feedPageSize();
+      await Promise.all([fb.loadProfiles(posts.map(post => post.user)), fb.loadFeedScoreSummaries(posts.map(post => post.user), force)]);
+      renderFeed();
+    } catch (error) {
+      console.warn('Feed paginado:', error && error.code);
+      // Se uma regra ou rede impedir a consulta paginada, preserva o feed atual até a recuperação.
+      feedUsingPagination = false; fb.scheduleDeferred();
+    } finally { feedPageLoading = false; if (!posts.length) renderFeed(); }
+  };
+  const loadNextFeedPage = async () => {
+    if (!feedUsingPagination || !feedHasNextPage || feedPageLoading || fb.postsLoaded()) return;
+    feedPageLoading = true;
+    try {
+      const page = await fb.postsDB.feedPage(feedCursor, feedPageSize(), false), merged = { ...C.posts };
+      page.items.forEach(post => { merged[post.id] = post; });
+      C.posts = merged; posts = Object.values(merged).sort((a, b) => b.created - a.created);
+      feedCursor = page.cursor; feedHasNextPage = page.hasMore;
+      await Promise.all([fb.loadProfiles(page.items.map(post => post.user)), fb.loadFeedScoreSummaries(page.items.map(post => post.user))]);
+      feedShownCount = Math.max(feedShownCount, posts.length); renderFeed();
+    } catch (error) { console.warn('Próxima página do feed:', error && error.code); }
+    finally { feedPageLoading = false; }
+  };
+  const refreshFeedSetup = () => { const notice = $('feedScoreSetup'); if (notice) notice.hidden = fb.feedScoreReady() || !isAdmin(); };
+  refreshFeedSetup();
+  $('feedScoreSetupBtn').addEventListener('click', async () => {
+    if (!isAdmin()) return;
+    const button = $('feedScoreSetupBtn'); button.disabled = true; button.textContent = 'Preparando…';
+    try {
+      const result = await fb.rebuildFeedScoreSummaries();
+      showToast(`<div><b>Resumos preparados</b><small>${fmtNum(result.posts)} publicações processadas. O feed será paginado sem recalcular pontos de forma parcial.</small></div>`);
+      setTimeout(() => location.reload(), 900);
+    } catch (error) {
+      console.warn('Preparação dos resumos:', error && error.code);
+      const message = error && /not-found|unavailable/.test(error.code || '')
+        ? 'A Cloud Function ainda não está implantada ou está indisponível. Implante as Functions e tente novamente.'
+        : (error && error.message) || 'Não foi possível preparar os resumos. O feed continua carregando o histórico completo.';
+      showNotice(message, 'Preparação não concluída');
+      button.disabled = false; button.textContent = 'Preparar paginação';
+    }
+  });
   /* ===== Fotos das publicações sob demanda =====
      Publicações novas guardam a foto em coleções próprias: a miniatura carrega quando o cartão chega perto da tela
      e a foto completa só quando a publicação é aberta. Publicações antigas (foto no próprio registro) continuam iguais. */
@@ -5118,7 +5289,8 @@ startupDone = true;
   });
   const feedSignature = (p, pointsByUser) => {
     const profile = readProfileOf(p.user), account = getUsers().find(u => u.username === p.user), level = levelInfo(pointsByUser.get(p.user) || 0).cur;
-    return [p.id, p.user, p.photo, p.photoV, p.speciesName, isOrphanSpecies(p), p.speciesId, p.place, p.created, p.captureDate, p.caption, p.status, postPoints(p),
+    const scoreInfo = catchInfo(p);
+    return [p.id, p.user, p.photo, p.photoV, p.speciesName, isOrphanSpecies(p), p.speciesId, p.place, p.created, p.captureDate, p.caption, p.status, scoreInfo?.n, scoreInfo?.factor, postPoints(p),
       currentUser(), displayName(p.user), profile.name, profile.fishingName, profile.photo, account?.seasonChampion, account?.goldHooks,
       level?.n, level?.name, level?.symbol, level?.image, timeAgo(postedAt(p))];
   };
@@ -5128,12 +5300,12 @@ startupDone = true;
     const visiblePosts = query ? posts.filter(p => feedPostMatchesSearch(p, query)) : posts;
     const cols = feedCols(); feedShownCount = Math.ceil(feedShownCount / cols) * cols; // completa a última linha (ex.: ao girar o celular)
     const feed = $('feed'), shown = visiblePosts.slice(0, feedShownCount), pointsByUser = new Map(), shownUsers = new Set(shown.map(p => p.user));
-    posts.forEach(p => { if (shownUsers.has(p.user) && isPostScored(p)) pointsByUser.set(p.user, (pointsByUser.get(p.user) || 0) + postPoints(p)); });
+    shownUsers.forEach(username => pointsByUser.set(username, userPoints(username)));
     if (!shown.length) {
       for (const cached of feedRenderCache.values()) cached.node.remove();
       feedRenderCache.clear();
       // carregando: esboço do feed (o texto fica só para leitores de tela)
-      const loadingPosts = !fb.postsLoaded() || !fb.postsArrived();
+      const loadingPosts = feedPageLoading || feedSearchLoading || (!fb.postsLoaded() && !fb.postsArrived());
       feed.classList.toggle('is-loading', loadingPosts);
       feed.innerHTML = loadingPosts ? '<span class="sr-only" role="status">Carregando as capturas…</span>'
         : query ? '<div class="empty feed-empty"><h4>Nenhuma captura encontrada</h4><p>Tente buscar por outro membro ou nome de peixe.</p></div>' : '';
@@ -5164,23 +5336,32 @@ startupDone = true;
   };
   let feedHasMore = false;  // há mais publicações para carregar (o carregamento é automático, pela rolagem)
   const updateFeedMore = total => {
-    const hasMore = total > feedShownCount, more = $('feedMore');
+    const hasMore = total > feedShownCount || (feedUsingPagination && feedHasNextPage), more = $('feedMore');
     more.hidden = !hasMore;
     $('feedMoreLabel').textContent = '';
     feedHasMore = hasMore;
   };
-  const loadMoreFeed = () => {
+  const loadMoreFeed = async () => {
     const query = normalizeFeedSearch(feedQuery), visiblePosts = query ? posts.filter(p => feedPostMatchesSearch(p, query)) : posts;
-    if (feedShownCount >= visiblePosts.length) return;
-    feedShownCount = Math.min(visiblePosts.length, feedShownCount + feedAutoBatch());
-    renderFeed();
+    if (feedShownCount < visiblePosts.length) {
+      feedShownCount = Math.min(visiblePosts.length, feedShownCount + feedAutoBatch()); renderFeed(); return;
+    }
+    if (feedUsingPagination && feedHasNextPage) await loadNextFeedPage();
   };
   // lote proporcional à tela: fileiras para cerca de 1,5 tela, sempre completas
   function feedAutoBatch() {
     const c = feedCols(), w = ($('feed').getBoundingClientRect().width || innerWidth) / c, rowH = Math.max(200, w * 1.45);
     return c * Math.max(2, Math.ceil((innerHeight * 1.5) / rowH));
   }
-  $('feedSearch').addEventListener('input', () => { feedQuery = $('feedSearch').value; feedShownCount = feedPageSize(); $('feedSearchClear').hidden = !feedQuery; renderFeed(); });
+  $('feedSearch').addEventListener('input', () => {
+    feedQuery = $('feedSearch').value; feedShownCount = feedPageSize(); $('feedSearchClear').hidden = !feedQuery;
+    if (feedQuery && !fb.postsLoaded()) {
+      feedSearchLoading = true; renderFeed();
+      fb.ensureDeferred().then(loadPosts).then(() => { feedUsingPagination = false; feedHasNextPage = false; feedSearchLoading = false; renderFeed(); }).catch(() => { feedSearchLoading = false; renderFeed(); });
+      return;
+    }
+    renderFeed();
+  });
   // Busca discreta: a lupa abre e fecha o campo (com busca ativa, o campo fica aberto)
   const setFeedSearchOpen = open => {
     const box = $('feedSearchBox'), btn = $('feedSearchToggle');
@@ -5192,6 +5373,15 @@ startupDone = true;
   $('feedSearch').addEventListener('keydown', e => { if (e.key === 'Escape') { $('feedSearch').value = ''; $('feedSearch').dispatchEvent(new Event('input')); setFeedSearchOpen(false); } });
   $('feedSearch').addEventListener('blur', () => setTimeout(() => { if (!$('feedSearch').value.trim() && document.activeElement !== $('feedSearchToggle')) setFeedSearchOpen(false); }, 150));
   $('feedSearchClear').addEventListener('click', () => { $('feedSearch').value = ''; feedQuery = ''; feedShownCount = feedPageSize(); $('feedSearchClear').hidden = true; renderFeed(); $('feedSearch').focus(); });
+  $('feedRefresh').addEventListener('click', async () => {
+    const button = $('feedRefresh'); button.disabled = true; topProgress.start();
+    try {
+      if (feedUsingPagination && !fb.postsLoaded()) await loadFeedFirstPage(true);
+      else { await fb.ensureDeferred(); await loadPosts(); renderFeed(); }
+      topProgress.done();
+    } catch (_) { topProgress.fail(); }
+    finally { button.disabled = false; }
+  });
 
   // Publicação completa em janela
   const postView = $('postView'); let postViewFocus = null;
@@ -5499,7 +5689,9 @@ startupDone = true;
         }
       }
       const editedId = job.editId;
-      await loadPosts(); renderChampion(); renderAll();
+      await loadPosts();
+      if (feedUsingPagination && !fb.postsLoaded()) await loadFeedFirstPage(true);
+      renderChampion(); renderAll();
       topProgress.done();
       showToast(revalidate
         ? `<div><b>Publicação atualizada</b><small>A espécie mudou e a captura foi enviada para aprovação de um administrador.</small></div>`
@@ -5539,7 +5731,15 @@ startupDone = true;
     catchOrderCache = { posts, at: Date.now(), map };
     return map;
   };
-  const catchInfo = p => (p && isPostScored(p) && !(p.pointsOverride != null && Number.isFinite(Number(p.pointsOverride)))) ? (catchOrder().get(p.id) || null) : null;
+  const catchInfo = p => {
+    if (!p || !isPostScored(p) || (p.pointsOverride != null && Number.isFinite(Number(p.pointsOverride)))) return null;
+    if (!fb.postsLoaded()) {
+      const saved = fb.scoreSummary(p.user)?.scores?.[p.id];
+      if (saved && Number.isFinite(Number(saved.ordinal)) && Number.isFinite(Number(saved.factor))) return { n: Number(saved.ordinal), factor: Number(saved.factor) };
+      if (fb.feedScoreReady()) return null;
+    }
+    return catchOrder().get(p.id) || null;
+  };
   // Índice de pontos por espécie, refeito só quando a lista de espécies muda (antes, cada cálculo copiava a lista inteira)
   let speciesPtsCache = { src: undefined, map: new Map() };
   const speciesPointsMap = () => {
@@ -5809,6 +6009,18 @@ startupDone = true;
     // A posição acompanha os dois critérios publicados; só compartilha quando ambos empatam.
     return assignRankPositions(rows, key);
   };
+  const rankSeasonSummaryKey = season => season.continuous ? `continuous:${season.start}` : `${season.start}:${season.end}`;
+  const rankRowsFromSummaries = (key, scope, season) => {
+    const rows = Object.values(C.rankSummaries || {}).map(summary => {
+      const period = scope === 'season' && summary.seasonKey === rankSeasonSummaryKey(season)
+        ? { points: Number(summary.seasonPoints) || 0, count: Number(summary.seasonCount) || 0 }
+        : scope === 'general' ? { points: Number(summary.points) || 0, count: Number(summary.scoredCount) || 0 }
+          : { points: 0, count: 0 };
+      return { user: summary.user, points: period.points, count: period.count };
+    }).filter(row => row.user && row.count > 0);
+    rows.sort((a, b) => b[key] - a[key] || b[key === 'points' ? 'count' : 'points'] - a[key === 'points' ? 'count' : 'points'] || displayName(a.user).localeCompare(displayName(b.user), 'pt-BR'));
+    return assignRankPositions(rows, key);
+  };
   const readRankChampionHistory = () => readJSON('ajing-rank-champion-history', []);
   const rankPeriodKey = p => `${p.mode || rankAwardConfig.period}:${p.start}:${p.end}`;
   const historyPeriodKey = item => item.periodKey || item.key || rankPeriodKey(item);
@@ -5908,11 +6120,20 @@ startupDone = true;
     const key = rankMode, season = currentRankSeason(), champ = rankChamp();
     const champBtn = document.querySelector('[data-rank-scope="champ"]'); if (champBtn) champBtn.hidden = !champ;
     if (rankScope === 'champ' && !champ) rankScope = 'season';
-    // ranking do campeonato: só inscritos aprovados e capturas dentro das datas do evento (mesma regra da página do evento)
-    const sourcePosts = rankScope === 'season' ? currentRankSeasonPosts() : rankScope === 'champ' ? champPosts(champ).filter(isPostScored) : posts.filter(isPostScored);
-    const rows = rankRows(key, sourcePosts), scopeLabel = rankScope === 'season' ? (season.continuous ? 'Ranking contínuo' : `Temporada · ${season.label}`) : rankScope === 'champ' ? `Campeonato · ${champ.name}` : 'Ranking geral';
+    // Temporada e ranking geral usam resumos em tempo real; só o filtro de campeonato precisa do histórico completo.
+    const periodKey = rankSeasonSummaryKey(season), summaryReady = fb.rankScoreReady(periodKey);
+    const usesSummaries = rankScope !== 'champ' && summaryReady;
+    if (!usesSummaries && !fb.postsLoaded()) {
+      $('editionBar').innerHTML = '<span class="ed-pill">Atualizando ranking</span><span class="muted">Carregando os resultados completos…</span>';
+      $('rankList').replaceChildren(); $('rankEmpty').hidden = true; $('myRank').hidden = true;
+      return;
+    }
+    const sourcePosts = usesSummaries ? null : rankScope === 'season' ? currentRankSeasonPosts() : rankScope === 'champ' ? champPosts(champ).filter(isPostScored) : posts.filter(isPostScored);
+    const rows = usesSummaries ? rankRowsFromSummaries(key, rankScope, season) : rankRows(key, sourcePosts);
+    const sourceCount = usesSummaries ? rows.reduce((total, row) => total + row.count, 0) : sourcePosts.length;
+    const scopeLabel = rankScope === 'season' ? (season.continuous ? 'Ranking contínuo' : `Temporada · ${season.label}`) : rankScope === 'champ' ? `Campeonato · ${champ.name}` : 'Ranking geral';
     const scopeRange = rankScope === 'champ' ? `${fmtDay(champ.start)} a ${fmtDay(champ.end - 1)} · inscritos aprovados` : rankScope !== 'season' ? '' : season.continuous ? `Desde ${season.start ? fmtDay(season.start) : 'o início do histórico'}` : seasonRange(season);
-    const scopeSummary = [scopeRange, `${fmtNum(sourcePosts.length)} ${sourcePosts.length === 1 ? 'captura' : 'capturas'}`].filter(Boolean).join(' · ');
+    const scopeSummary = [scopeRange, `${fmtNum(sourceCount)} ${sourceCount === 1 ? 'captura' : 'capturas'}`].filter(Boolean).join(' · ');
     $('editionBar').innerHTML = `<span class="ed-pill">${esc(scopeLabel)}</span><span class="muted">${esc(scopeSummary)}</span>`;
     $('rankRule').textContent = key === 'points'
       ? 'Pontos das capturas aprovadas; empate por quantidade de capturas.'
@@ -5935,7 +6156,6 @@ startupDone = true;
         <span class="rank-pos" aria-label="${r.pos}º lugar">${r.pos}</span>${miniCard(r.user)}
         <span class="rank-name">${esc(displayName(r.user))}<small>${(l => l ? `Nível ${l.n} · ${l.name}` : 'Rumo ao Nível 1')(levelInfo(userPoints(r.user)).cur)}${r.user === me ? ' · você' : ''}</small></span>
         ${num(r, 'points')}${num(r, 'count')}</li>`).join('') : '';
-    renderRankChampionHistory();
   };
   let rankView = 'current';
   const setRankView = view => {
@@ -5943,7 +6163,10 @@ startupDone = true;
     $('rankCurrentView').hidden = rankView !== 'current'; $('rankHistoryView').hidden = rankView !== 'history';
     $('rankControls').hidden = rankView !== 'current';
     document.querySelectorAll('[data-rank-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rankView === rankView)));
-    if (rankView === 'history') renderRankChampionHistory();
+    if (rankView === 'history') {
+      fb.releaseRankLive();
+      fb.ensureDeferred().then(async () => { await loadPosts(); renderRankChampionHistory(); }).catch(() => {});
+    } else if (currentUser()) showTab('ranking');
   };
   document.querySelectorAll('[data-rank-view]').forEach(b => b.addEventListener('click', () => setRankView(b.dataset.rankView)));
   $('rankChampionHistory').addEventListener('click', async e => {
@@ -5977,7 +6200,14 @@ startupDone = true;
   let rankSyncQueued = false;
   new MutationObserver(() => { if (rankSyncQueued) return; rankSyncQueued = true; requestAnimationFrame(() => { rankSyncQueued = false; syncRankSelects(); }); }).observe(document.querySelector('.rank-filter-row'), { attributes: true, subtree: true, attributeFilter: ['aria-pressed', 'hidden', 'style', 'class'] });
   syncRankSelects();
-  document.querySelectorAll('[data-rank-scope]').forEach(b => b.addEventListener('click', () => { rankScope = b.dataset.rankScope; renderRanking(); }));
+  document.querySelectorAll('[data-rank-scope]').forEach(b => b.addEventListener('click', () => {
+    rankScope = b.dataset.rankScope;
+    if (rankScope === 'champ') {
+      fb.releaseRankLive();
+      fb.ensureDeferred().then(async () => { await loadPosts(); renderRanking(); }).catch(() => {});
+    } else if (currentUser()) showTab('ranking');
+    else renderRanking();
+  }));
 
   /* ===== Habitat das espécies ===== */
   const HABITATS = { salt: 'Água salgada', fresh: 'Água doce', both: 'Doce e salgada' };
@@ -6746,13 +6976,17 @@ startupDone = true;
      Só entram em ação depois que o site abriu (não mudam o carregamento inicial). */
   // 1) feed: ao se aproximar do fim, carrega mais miniaturas automaticamente
   const feedMoreBox = $('feedMore');
+  let feedMoreHandling = false;
   if ('IntersectionObserver' in window) {
     const moreObs = new IntersectionObserver(entries => {
       if (!entries.some(e => e.isIntersecting)) return;
       const socialOpen = !membersPage.hidden && !$('feed').closest('[data-panel]').hidden;
-      if (!socialOpen || !feedHasMore) return;
-      loadMoreFeed();
-      requestAnimationFrame(() => { moreObs.unobserve(feedMoreBox); moreObs.observe(feedMoreBox); }); // tela alta: confere de novo
+      if (!socialOpen || !feedHasMore || feedMoreHandling) return;
+      feedMoreHandling = true;
+      loadMoreFeed().finally(() => {
+        feedMoreHandling = false;
+        requestAnimationFrame(() => { moreObs.unobserve(feedMoreBox); moreObs.observe(feedMoreBox); }); // tela alta: confere de novo
+      });
     }, { rootMargin: '0px 0px 900px 0px' });
     moreObs.observe(feedMoreBox);
   }
@@ -6786,7 +7020,9 @@ startupDone = true;
     if (pull.y0 === null) return; const go = pull.dy > 80 && window.scrollY <= 0; pull.y0 = null; if (!go) return;
     pull.busy = true; topProgress.start(); const t0 = performance.now();
     try {
-      await loadPosts(); renderFeed();
+      if (feedUsingPagination && !fb.postsLoaded()) await loadFeedFirstPage(true);
+      else await loadPosts();
+      renderFeed();
       // miniaturas que ainda não carregaram: tenta de novo
       // só as miniaturas visíveis na tela (as de baixo continuam carregando quando a rolagem chegar nelas)
       document.querySelectorAll('#feed img[data-post-media]:not([data-media-loaded])').forEach(img => {
@@ -9054,7 +9290,7 @@ startupDone = true;
   const CHAMP_MOD_V = '2';
   let champMod = null, champModLoading = null;
   const isShown = el => !!el && el.getClientRects().length > 0;
-  const openChampRanking = id => { rankChampId = id; showTab('ranking'); rankScope = 'champ'; setRankView('current'); renderRanking(); };
+  const openChampRanking = id => { rankChampId = id; rankScope = 'champ'; setRankView('current'); showTab('ranking'); };
   const champCtx = () => ({ $, activeChamp, askConfirm, champRange, champRankRows, champStatus, currentRankSeason, currentUser, daysUntil, displayName, esc, fmtDay, fmtNum, getChamps, isAdmin, rankRows, rankSchedulePeriods, renderAll, renderChampion, renderRanking, resetTabHome, resizeImage, saveChamps, seasonRange, setChampBanner, setRankView, showNotice, showTab, showToast, softFocus, uid, openChampRanking,
     fmtHour, champDeadline, champPosts, champPostInPeriod, getSpecies, isPostScored, postImgAttrs, openPostView, settleChamps, champHasSizeComp, CHAMP_POST_GRACE,
     champCardClone, posts: () => posts, champBanners: () => champBanners });
@@ -9132,7 +9368,7 @@ startupDone = true;
     if (!failed) { box.hidden = true; showToast(`<div><b>Fotos otimizadas</b><small>${done} ${done === 1 ? 'publicação convertida' : 'publicações convertidas'}.</small></div>`); }
     else $('mediaMigrateText').textContent = `${done} convertidas, ${failed} com falha. Toque em Otimizar agora para tentar de novo.`;
   });
-  function renderAll() { refreshLatestChampionshipWinners(); renderMediaMigrate(); renderOrphanCount(); renderAward(); renderEvents(); updateUserChip(); renderProfile(); lazyRender('members', renderMembers); renderMyCaptures(); renderMemberMessages(); renderRequests(); const profSubnav = document.getElementById('profSubnav'); profSubnav.hidden = false; profSubnav.querySelector('[data-prof-sec="request"]').hidden = isAdmin(); if (isAdmin() && store.get('ajing-prof-sec', true) === 'request') showProfSec('card'); renderSpeciesSelect(); renderFeed(); lazyRender('species', renderSpecies); renderRanking(); lazyRender('admin', renderAdmin); lazyRender('admin', renderSlideAdmin); }
+  function renderAll() { refreshLatestChampionshipWinners(); renderMediaMigrate(); renderOrphanCount(); renderAward(); renderEvents(); updateUserChip(); renderProfile(); lazyRender('members', renderMembers); renderMyCaptures(); renderMemberMessages(); renderRequests(); const profSubnav = document.getElementById('profSubnav'); profSubnav.hidden = false; profSubnav.querySelector('[data-prof-sec="request"]').hidden = isAdmin(); if (isAdmin() && store.get('ajing-prof-sec', true) === 'request') showProfSec('card'); renderSpeciesSelect(); renderFeed(); lazyRender('species', renderSpecies); renderRanking(); if (rankView === 'history') renderRankChampionHistory(); lazyRender('admin', renderAdmin); lazyRender('admin', renderSlideAdmin); }
 
   /* ===== Atualização em tempo real ===== */
   // Mudanças feitas por outros membros chegam pelo Firestore; a tela só é redesenhada quando ninguém está digitando.
@@ -9175,6 +9411,10 @@ startupDone = true;
       });
       return;
     }
+    if (changed.length === 1 && changed[0] === 'rankSummaries') {
+      if (store.get('ajing-member-tab', true) === 'ranking' && rankView === 'current') renderRanking();
+      return;
+    }
     if (changed.every(name => name === 'contactMessages' || name === 'contactUnread')) {
       renderMemberMessages();
       return;
@@ -9189,6 +9429,10 @@ startupDone = true;
     if (touches('config', 'levelIcons')) reloadLevels();
     if (touches('config')) {
       if (!rankAwardDirty) { rankAwardConfig = readRankAwardConfig(); renderRankAwardForm(); }
+      refreshFeedSetup();
+      if (feedUsingPagination && fb.config('feedScoreMeta') && !fb.feedScoreReady()) {
+        fb.ensureDeferred().then(async () => { await loadPosts(); feedUsingPagination = false; renderAll(); }).catch(() => {});
+      }
       renderSiteCopy();
       if (isAdmin()) renderSiteContentAdmin();
     }
@@ -9201,7 +9445,10 @@ startupDone = true;
       if (memberDataChanged) { renderAll(); showTab(store.get('ajing-member-tab', true) || 'social'); }
       else {
         const activeTab = store.get('ajing-member-tab', true) || 'social';
-        if (activeTab === 'ranking' && touches('config')) renderRanking();
+        if (activeTab === 'ranking' && touches('config')) {
+          const season = currentRankSeason(), periodKey = rankSeasonSummaryKey(season);
+          if (!fb.rankScoreReady(periodKey)) showTab('ranking'); else renderRanking();
+        }
         if (activeTab === 'admin' && isAdmin()) {
           if (touches('config')) renderAdmin();
           if (touches('partners')) renderPartnerAdmin();
