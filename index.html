@@ -2133,6 +2133,15 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
   } catch (_) {}
 })();
 </script>
+
+  <!-- Ajuste visual isolado: oculta somente o botão de atualização manual do feed.
+       A rotina JavaScript e a atualização automática permanecem intactas. -->
+  <style id="hide-feed-refresh-button">
+    #feedRefresh {
+      display: none !important;
+    }
+  </style>
+
 </head>
 <body>
 
