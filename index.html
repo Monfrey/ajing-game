@@ -2495,7 +2495,9 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               <button type="button" data-sc-view="copy"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Marca e textos</button>
               <button type="button" data-sc-view="content"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg>Novos conteúdos<span class="count" id="cntManagedContent"></span></button>
               <button type="button" data-sc-view="rules"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 13h8M8 17h6"/></svg>Regulamento</button>
+              <button type="button" data-sc-view="mail"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg>Conteúdo de e-mail</button>
             </nav>
+            <div data-sc-panel="mail" id="mailEditorHost" hidden></div>
             <form id="siteContentForm" data-sc-panel="copy" novalidate>
               <fieldset class="site-copy-group brand-admin-fields">
                 <legend>Marca do site</legend>
@@ -3722,7 +3724,17 @@ const AUTH_MSG = {
   'unavailable': 'Sem conexão com o servidor. Verifique a internet.'
 };
 
+// Textos de e-mail: arquivo separado e documento emailTemplates/all, lidos só quando necessário
+let mailScript = null;
+const mailTools = () => mailScript || (mailScript = new Promise((resolve, reject) => {
+  const el = document.createElement('script'); el.src = 'email-templates.js';
+  el.onload = () => resolve(window.AjingEmail); el.onerror = () => { mailScript = null; el.remove(); reject(new Error('email-templates')); };
+  document.head.appendChild(el);
+}));
+const loadMailTemplates = async () => { const s = await getDoc(fsDoc(fdb, 'emailTemplates', 'all')); return s.exists() ? s.data() : null; };
+const buildMail = async (kind, name) => (await mailTools()).build(await loadMailTemplates(), kind, name);
 const fb = {
+  openMailEditor: async host => (await mailTools()).editor(host, { load: loadMailTemplates, save: data => setDoc(fsDoc(fdb, 'emailTemplates', 'all'), data) }),
   hooks: fbHooks,
   isShared: k => SHARED_KEYS.includes(k) || k.startsWith(PROFILE),
   read: fbRead, write: fbWrite, writeQuiet: fbWriteQuiet,
@@ -3841,6 +3853,9 @@ const fb = {
   submitMemberApplication: async (uid, data) => {
     const app = { ...clean(data), uid, status: 'pending', created: Date.now() };
     await setDoc(fsDoc(fdb, 'memberApplications', uid), app); C.memberApplications = { ...C.memberApplications, [uid]: app };
+    // o e-mail nunca impede o cadastro
+    try { await setDoc(fsDoc(fdb, 'mail', `cadastro_${uid}`), { to: app.email, message: await buildMail('cadastro', app.fullName) }); }
+    catch (error) { console.warn('E-mail de cadastro não enviado', error && (error.code || error.message)); }
   },
   memberApplication: async uid => { const s = await getDoc(fsDoc(fdb, 'memberApplications', uid)); return s.exists() ? s.data() : null; },
   approveMemberApplication: async (uid, application) => {
@@ -3852,7 +3867,7 @@ const fb = {
     batch.set(fsDoc(fdb, 'profiles', username), profile);
     batch.set(fsDoc(fdb, 'privateProfiles', uid), { cpf: cpf || '', phone: phone || '', sex: sex || '', maritalStatus: maritalStatus || '', fishingFrequency: fishingFrequency || '', modalities: Array.isArray(modalities) ? modalities : [], ...(Number.isInteger(adultDeclarationAcceptedAt) ? { adultDeclarationAcceptedAt } : {}) });
     batch.delete(fsDoc(fdb, 'memberApplications', uid));
-    batch.set(fsDoc(fdb, 'mail', `${uid}_approved_${sent}`), { to: email, message: { subject: 'Cadastro aprovado — Ajing Game', text: `Olá, ${username}! Seu cadastro foi aprovado. Você já pode acessar a área de membros do Ajing Game com o e-mail e a senha informados no cadastro.` } });
+    batch.set(fsDoc(fdb, 'mail', `${uid}_approved_${sent}`), { to: email, message: await buildMail('aprovado', fullName || username) });
     await batch.commit();
     C.users = { ...C.users, [uid]: { username, role: 'member', active: true, seasonChampion: false, goldHooks: 0 } };
     C.profiles = { ...C.profiles, [username]: profile };
@@ -3862,7 +3877,7 @@ const fb = {
     const app = C.memberApplications[uid]; if (!app || app.status !== 'pending') throw { code: 'not-found' };
     const reviewed = Date.now(), batch = writeBatch(fdb);
     batch.update(fsDoc(fdb, 'memberApplications', uid), { status: 'rejected', reviewed, reviewer });
-    batch.set(fsDoc(fdb, 'mail', `${uid}_rejected_${reviewed}`), { to: app.email, message: { subject: 'Resposta ao cadastro — Ajing Game', text: `Olá, ${app.username}! Sua solicitação de acesso à área de membros do Ajing Game foi analisada e não foi aprovada. Em caso de dúvidas, entre em contato com a administração do Ajing Game.` } });
+    batch.set(fsDoc(fdb, 'mail', `${uid}_rejected_${reviewed}`), { to: app.email, message: await buildMail('recusado', app.fullName || app.username) });
     await batch.commit();
     C.memberApplications = { ...C.memberApplications, [uid]: { ...app, status: 'rejected', reviewed, reviewer } };
   },
@@ -6580,8 +6595,9 @@ startupDone = true;
   };
   // Conteúdo do site: duas abas (marca e textos fixos / novos conteúdos), para o formulário não aparecer em todas as seções
   const showScView = view => {
-    if (!['copy', 'content', 'rules'].includes(view)) view = 'copy';
+    if (!['copy', 'content', 'rules', 'mail'].includes(view)) view = 'copy';
     if (view === 'rules') loadRegulationEditor();
+    if (view === 'mail' && isAdmin()) fb.openMailEditor($('mailEditorHost')).catch(() => { $('mailEditorHost').textContent = 'Não foi possível abrir o editor de e-mails.'; });
     document.querySelectorAll('[data-sc-view]').forEach(b => b.setAttribute('aria-current', String(b.dataset.scView === view)));
     document.querySelectorAll('[data-sc-panel]').forEach(p => { p.hidden = p.dataset.scPanel !== view; });
     store.set('ajing-sc-view', view, true);
