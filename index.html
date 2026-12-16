@@ -3071,8 +3071,8 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
       </form>
       <section id="signupSuccess" aria-labelledby="signupSuccessTitle" hidden>
         <h2 id="signupSuccessTitle">Solicitação enviada</h2>
-        <p id="signupMailNote" hidden><b>Siga as orientações enviadas para o seu e-mail.</b> Se não encontrar a mensagem, confira a caixa de spam.</p>
-        <p>A administração vai analisar o seu cadastro. Depois da aprovação, é só entrar com o e-mail e a senha que você informou. Se tentar entrar antes, o site mostra que o cadastro ainda está em análise.</p>
+        <p id="signupMailNote" style="white-space:pre-line" hidden></p>
+        <p id="signupDefaultNote">A administração vai analisar o seu cadastro. Depois da aprovação, é só entrar com o e-mail e a senha que você informou. Se tentar entrar antes, o site mostra que o cadastro ainda está em análise.</p>
         <button class="btn btn-primary" id="signupContinue" type="button">OK</button>
       </section>
     </div>
@@ -3855,9 +3855,13 @@ const fb = {
     const app = { ...clean(data), uid, status: 'pending', created: Date.now() };
     await setDoc(fsDoc(fdb, 'memberApplications', uid), app); C.memberApplications = { ...C.memberApplications, [uid]: app };
     // o e-mail nunca impede o cadastro
-    try { await setDoc(fsDoc(fdb, 'mail', `cadastro_${uid}`), { to: app.email, message: await buildMail('cadastro', app.fullName) }); return true; }
+    try {
+      const saved = await loadMailTemplates(), tools = await mailTools();
+      await setDoc(fsDoc(fdb, 'mail', `cadastro_${uid}`), { to: app.email, message: tools.build(saved, 'cadastro', app.fullName) });
+      return tools.screenText(saved, app.fullName);
+    }
     catch (error) { console.warn('E-mail de cadastro não enviado', error && (error.code || error.message)); }
-    return false;
+    return '';
   },
   memberApplication: async uid => { const s = await getDoc(fsDoc(fdb, 'memberApplications', uid)); return s.exists() ? s.data() : null; },
   approveMemberApplication: async (uid, application) => {
@@ -4590,8 +4594,8 @@ startupDone = true;
     try {
       if (getUsers().some(u => norm(u.username) === norm(name))) { err.textContent = 'Esse nome já está em uso. Escolha outro.'; $('signupName').focus(); return; }
       uid = await fb.registerAccount(email, pass);
-      const mailQueued = await fb.submitMemberApplication(uid, { username: name, fullName, city, state, cpf, phone, email, sex, maritalStatus, fishingFrequency, modalities, termsAcceptedAt: signupAcceptedAt, adultDeclarationAcceptedAt: signupAcceptedAt });
-      await fb.signOut(); signupForm.reset(); $('signupMailNote').hidden = !mailQueued; setSignupSuccess(true);
+      const screenMessage = await fb.submitMemberApplication(uid, { username: name, fullName, city, state, cpf, phone, email, sex, maritalStatus, fishingFrequency, modalities, termsAcceptedAt: signupAcceptedAt, adultDeclarationAcceptedAt: signupAcceptedAt });
+      await fb.signOut(); signupForm.reset(); $('signupMailNote').textContent = screenMessage; $('signupMailNote').hidden = !screenMessage; $('signupDefaultNote').hidden = !!screenMessage; setSignupSuccess(true);
     } catch (signupErr) {
       if (uid) { try { await fb.signOut(); } catch (_) {} }
       err.textContent = fb.errMsg(signupErr);
