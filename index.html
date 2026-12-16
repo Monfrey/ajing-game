@@ -2497,7 +2497,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               <button type="button" data-sc-view="rules"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 13h8M8 17h6"/></svg>Regulamento</button>
               <button type="button" data-sc-view="mail"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg>Conteúdo de e-mail</button>
             </nav>
-            <div data-sc-panel="mail" id="mailEditorHost" hidden></div>
+            <div data-sc-panel="mail" id="mailEditorHost" style="min-height:1px" hidden></div>
             <form id="siteContentForm" data-sc-panel="copy" novalidate>
               <fieldset class="site-copy-group brand-admin-fields">
                 <legend>Marca do site</legend>
@@ -6599,7 +6599,6 @@ startupDone = true;
   const showScView = view => {
     if (!['copy', 'content', 'rules', 'mail'].includes(view)) view = 'copy';
     if (view === 'rules') loadRegulationEditor();
-    if (view === 'mail' && isAdmin()) fb.openMailEditor($('mailEditorHost')).catch(() => { $('mailEditorHost').textContent = 'Não foi possível abrir o editor de e-mails.'; });
     document.querySelectorAll('[data-sc-view]').forEach(b => b.setAttribute('aria-current', String(b.dataset.scView === view)));
     document.querySelectorAll('[data-sc-panel]').forEach(p => { p.hidden = p.dataset.scPanel !== view; });
     store.set('ajing-sc-view', view, true);
@@ -9511,6 +9510,10 @@ startupDone = true;
   showAdminSec(store.get('ajing-admin-sec', true) || 'carousel');
   showReqSec(store.get('ajing-req-sec', true) || 'posts');
   showScView(store.get('ajing-sc-view', true) || 'copy');
+  // carrega o editor quando a área fica visível, por clique ou por restauração do último menu
+  new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting) && isAdmin()) fb.openMailEditor($('mailEditorHost')).catch(() => { $('mailEditorHost').textContent = 'Não foi possível abrir o editor de e-mails.'; });
+  }).observe($('mailEditorHost'));
   showProfSec(store.get('ajing-prof-sec', true) || 'card');
   Promise.all([loadSpeciesPhotos(), loadSlides()]).then(async () => {
     reloadLevels(); if (!rankAwardDirty) { rankAwardConfig = readRankAwardConfig(); renderRankAwardForm(); }
