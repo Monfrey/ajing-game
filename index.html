@@ -2751,6 +2751,13 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               </form>
               <p class="saved" id="userSaved" aria-live="polite"></p>
               <ul class="admin-list user-list" id="userAdminList"></ul>
+              <!-- TEMPORÁRIO: trava de CPF dos cadastros existentes. Remover do código depois do uso. -->
+              <div id="cpfBackfillBox" style="margin-top:32px;padding:18px;border:1px solid var(--line, #ccc);border-radius:14px;display:grid;gap:10px">
+                <h5 style="margin:0">Proteger CPFs já cadastrados (uma vez)</h5>
+                <p class="box-desc" style="margin:0">Registra a trava de CPF de todos os membros e solicitações que já existem e mostra se algum CPF aparece em mais de uma conta. Não apaga nem altera nenhum cadastro. Pode ser repetido sem problema.</p>
+                <div><button class="btn btn-ghost" id="cpfBackfillBtn" type="button">Proteger CPFs agora</button></div>
+                <div id="cpfBackfillResult" role="status" aria-live="polite"></div>
+              </div>
             </div>
         </section>
         <section class="panel" role="tabpanel" data-panel="profile" hidden>
@@ -3877,6 +3884,51 @@ const fb = {
     await authSeq; return cred.user.uid;
   },
   registerAccount: async (email, pass) => (await createUserWithEmailAndPassword(fbAuth, email, pass)).user.uid,
+  // Trava de CPF: cada CPF (11 dígitos) é o id de um documento em cpfLocks; só a primeira conta consegue criá-lo.
+  claimCpf: async (cpf, owner) => {
+    const d = String(cpf || '').replace(/\D/g, ''); if (d.length !== 11) return;
+    try {
+      if (fbIsAdmin()) { const cur = await getDoc(fsDoc(fdb, 'cpfLocks', d)); if (cur.exists() && cur.data().uid !== owner) throw { code: 'cpf/duplicate' }; }
+      await setDoc(fsDoc(fdb, 'cpfLocks', d), { uid: owner, at: Date.now() });
+    } catch (e) { if (e && (e.code === 'cpf/duplicate' || e.code === 'permission-denied')) throw { code: 'cpf/duplicate' }; throw e; }
+  },
+  cpfFree: async (cpf, owner) => { // só administradores conseguem ler as travas
+    const d = String(cpf || '').replace(/\D/g, ''); if (d.length !== 11) return true;
+    const cur = await getDoc(fsDoc(fdb, 'cpfLocks', d)); return !cur.exists() || cur.data().uid === owner;
+  },
+  releaseCpf: async (cpf, owner) => {
+    const d = String(cpf || '').replace(/\D/g, ''); if (d.length !== 11) return;
+    const cur = await getDoc(fsDoc(fdb, 'cpfLocks', d)); if (cur.exists() && cur.data().uid === owner) await deleteDoc(fsDoc(fdb, 'cpfLocks', d));
+  },
+  releaseCpfOf: async uid => { // exclusão de usuário: libera o CPF dele para um novo cadastro
+    const priv = await getDoc(fsDoc(fdb, 'privateProfiles', uid)); if (priv.exists() && priv.data().cpf) await fb.releaseCpf(priv.data().cpf, uid);
+  },
+  // TEMPORÁRIO: registra as travas dos CPFs que já existem e lista CPFs repetidos. Remover depois do uso.
+  backfillCpfLocks: async () => {
+    if (!fbIsAdmin()) throw new Error('Somente administradores.');
+    const digits = v => String(v || '').replace(/\D/g, '');
+    const [priv, apps, locks] = await Promise.all([getDocs(fsCol(fdb, 'privateProfiles')), getDocs(fsCol(fdb, 'memberApplications')), getDocs(fsCol(fdb, 'cpfLocks'))]);
+    const owner = new Map(locks.docs.map(d => [d.id, d.data().uid])), names = new Map();
+    const entries = [];
+    priv.docs.forEach(d => entries.push({ uid: d.id, cpf: digits(d.data().cpf), name: (C.users[d.id] || {}).username || d.id }));
+    apps.docs.forEach(d => { const a = d.data(); entries.push({ uid: d.id, cpf: digits(a.cpf), name: (a.username || d.id) + ' (solicitação)' }); });
+    entries.forEach(e => names.set(e.uid, e.name));
+    const toWrite = [], duplicates = []; let already = 0;
+    entries.forEach(e => {
+      if (e.cpf.length !== 11) return;
+      const cur = owner.get(e.cpf);
+      if (cur === undefined) { owner.set(e.cpf, e.uid); toWrite.push(e); }
+      else if (cur === e.uid) already++;
+      else duplicates.push({ cpf: e.cpf, name: e.name, other: names.get(cur) || (C.users[cur] || {}).username || cur });
+    });
+    for (let i = 0; i < toWrite.length; i += 400) {
+      const b = writeBatch(fdb);
+      toWrite.slice(i, i + 400).forEach(e => b.set(fsDoc(fdb, 'cpfLocks', e.cpf), { uid: e.uid, at: Date.now() }));
+      await b.commit();
+    }
+    return { created: toWrite.length, already, total: entries.length, duplicates };
+  },
+  discardAccount: async () => { const u = fbAuth.currentUser; if (u) await u.delete(); },
   submitMemberApplication: async (uid, data) => {
     const app = { ...clean(data), uid, status: 'pending', created: Date.now() };
     await setDoc(fsDoc(fdb, 'memberApplications', uid), app); C.memberApplications = { ...C.memberApplications, [uid]: app };
@@ -4015,6 +4067,7 @@ const fb = {
   errMsg: e => {
     if (e && e.code === 'species/in-use') return 'A lista não foi alterada: há espécies ainda ligadas a publicações. Use “Recuperar espécies” para restaurá-las ou confirme uma remoção pela ação própria.';
     if (e && e.code === 'species/invalid-backup') return `A última planilha salva contém ${Number(e.count) || 'mais de 1.000'} espécies únicas, acima do limite de importação. Nada foi alterado; reimporte a planilha correta para substituir o backup.`;
+    if (e && e.code === 'cpf/duplicate') return 'Este CPF já está cadastrado. Cada CPF só pode ter uma conta. Se for você, entre com a sua conta ou use “Esqueci minha senha”; em caso de dúvida, fale com a administração.';
     if (e && e.code === 'invalid-argument') return `O Firestore rejeitou os dados enviados (${String(e.message || 'invalid-argument').slice(0, 260)}).`;
     return AUTH_MSG[e && e.code] || (e && e.code ? `Erro do servidor (${e.code}).` : 'Não foi possível concluir. Tente de novo.');
   }
@@ -4622,10 +4675,12 @@ startupDone = true;
     try {
       if (getUsers().some(u => norm(u.username) === norm(name))) { err.textContent = 'Esse nome já está em uso. Escolha outro.'; $('signupName').focus(); return; }
       uid = await fb.registerAccount(email, pass);
+      await fb.claimCpf(cpf, uid);
       const screenMessage = await fb.submitMemberApplication(uid, { username: name, fullName, city, state, cpf, phone, email, sex, maritalStatus, fishingFrequency, modalities, termsAcceptedAt: signupAcceptedAt, adultDeclarationAcceptedAt: signupAcceptedAt });
       await fb.signOut(); signupForm.reset(); $('signupMailNote').textContent = screenMessage; $('signupMailNote').hidden = !screenMessage; $('signupDefaultNote').hidden = !!screenMessage; setSignupSuccess(true);
     } catch (signupErr) {
-      if (uid) { try { await fb.signOut(); } catch (_) {} }
+      // CPF repetido: apaga o login recém-criado para que o e-mail possa ser usado de novo no cadastro correto
+      if (uid) { try { if (signupErr && signupErr.code === 'cpf/duplicate') await fb.discardAccount(); else await fb.signOut(); } catch (_) { try { await fb.signOut(); } catch (__) {} } }
       err.textContent = fb.errMsg(signupErr);
     } finally { btn.disabled = false; }
   });
@@ -6936,6 +6991,19 @@ startupDone = true;
     try { if (approved) await fb.moderatorApproveSpeciesRequest({ id: request.id, speciesId: uid() }); else await fb.moderatorRejectSpeciesRequest(request.id); $('moderatorSaved').textContent = approved ? `Espécie ${request.name} aprovada e adicionada ao catálogo.` : `Solicitação de ${request.name} recusada.`; renderModeratorTools(); renderSpeciesSelect(); renderFeed(); }
     catch (err) { $('moderatorError').textContent = err?.code === 'already-exists' ? 'Essa espécie já existe no catálogo; solicitação não aprovada.' : 'Não foi possível registrar a decisão. Confira se as regras do Firestore foram publicadas.'; button.disabled = false; }
   });
+  // TEMPORÁRIO: trava de CPF dos cadastros existentes. Remover este bloco e o card #cpfBackfillBox depois do uso.
+  $('cpfBackfillBtn').addEventListener('click', async () => {
+    if (!isAdmin()) return;
+    const button = $('cpfBackfillBtn'), out = $('cpfBackfillResult'); button.disabled = true; out.textContent = 'Conferindo os cadastros…';
+    const mask = c => `${c.slice(0, 3)}.***.***-${c.slice(9)}`;
+    try {
+      const r = await fb.backfillCpfLocks();
+      out.innerHTML = `<p>Pronto. Cadastros conferidos: ${r.total}. Travas novas: ${r.created}. Já protegidos: ${r.already}.</p>` + (r.duplicates.length
+        ? `<p><b>Atenção: ${r.duplicates.length} CPF(s) repetido(s).</b> A trava ficou com a primeira conta; confira as outras:</p><ul>${r.duplicates.map(d => `<li>CPF ${esc(mask(d.cpf))}: <b>${esc(d.name)}</b> repete o CPF de <b>${esc(d.other)}</b></li>`).join('')}</ul>`
+        : '<p>Nenhum CPF repetido encontrado.</p>');
+    } catch (error) { out.textContent = 'Não foi possível concluir: ' + ((error && (error.code || error.message)) || 'erro desconhecido') + '. Confira se as regras da fase 1 foram publicadas.'; }
+    finally { button.disabled = false; }
+  });
   const showAdminSec = sec => {
     if (isModerator()) sec = 'moderation';
     if (!['requests', 'award', 'rank-award', 'levels', 'carousel', 'site-content', 'partners', 'species', 'users', 'moderation'].includes(sec)) sec = 'carousel';
@@ -7610,17 +7678,23 @@ startupDone = true;
       if (pass !== pass2) { err.textContent = 'A confirmação não confere com a senha.'; $('uPass2').focus(); return; }
       const save = $('userSave'); save.disabled = true; err.textContent = '';
       try {
+        if (uCpf && !(await fb.cpfFree(uCpf, ''))) { err.textContent = fb.errMsg({ code: 'cpf/duplicate' }); return; }
         const newUid = await fb.createAccount(email, pass);
         const fresh = getUsers();
         if (seasonChampion) fresh.forEach(x => { x.seasonChampion = false; });
         fresh.push({ uid: newUid, username, role, active: true, seasonChampion, goldHooks });
         await fb.writeQuiet('ajing-users', fresh); await fb.setPrivate(newUid, { email });
+        if (uCpf) await fb.claimCpf(uCpf, newUid);
         if (uCpf || uPhone) await fb.setPrivateProfile(newUid, { cpf: uCpf, phone: uPhone });
       } catch (e2) { err.textContent = fb.errMsg(e2); return; }
       finally { save.disabled = false; }
       closeUserForm(); $('userSaved').textContent = `Usuário ${username} criado. Ele entra com ${email} e a senha definida.`; renderAll(); renderChampion(); return;
     }
     const u = users.find(x => x.username === editingUser); if (!u) return closeUserForm();
+    if (u.uid && uCpf && uCpf !== userPrivateOrig.cpf) {
+      try { if (!(await fb.cpfFree(uCpf, u.uid))) { err.textContent = fb.errMsg({ code: 'cpf/duplicate' }); $('uCpf').focus(); return; } }
+      catch (_) { err.textContent = 'Não foi possível conferir o CPF agora. Tente de novo.'; return; }
+    }
     const self = u.username === currentUser();
     if (!self && u.role === 'admin' && role !== 'admin' && u.active !== false && activeAdmins(users).length === 1) { err.textContent = 'É preciso manter pelo menos um administrador ativo.'; return; }
     const from = u.username;
@@ -7632,7 +7706,11 @@ startupDone = true;
     writeJSON('ajing-users', users);
     if (from !== username) await renameUser(from, username);
     if (u.uid && (uCpf !== userPrivateOrig.cpf || uPhone !== userPrivateOrig.phone)) {
-      try { await fb.setPrivateProfile(u.uid, { cpf: uCpf, phone: uPhone }); }
+      try {
+        if (uCpf && uCpf !== userPrivateOrig.cpf) await fb.claimCpf(uCpf, u.uid);
+        await fb.setPrivateProfile(u.uid, { cpf: uCpf, phone: uPhone });
+        if (userPrivateOrig.cpf && uCpf !== userPrivateOrig.cpf) fb.releaseCpf(userPrivateOrig.cpf, u.uid).catch(() => {});
+      }
       catch (e3) { err.textContent = 'Os dados do usuário foram salvos, mas não foi possível salvar CPF e telefone. ' + fb.errMsg(e3); return; }
     }
     const msg = `Usuário ${username} atualizado.`;
@@ -7687,7 +7765,7 @@ startupDone = true;
       }
       renderChampion(); renderAll();
       if (editingUser === u.username) closeUserForm();
-      fb.deletePrivate(u.uid).catch(() => {});
+      fb.releaseCpfOf(u.uid).catch(() => {}).then(() => fb.deletePrivate(u.uid)).catch(() => {});
       $('userSaved').textContent = `Usuário ${u.username} excluído. Para apagar também o login, remova o e-mail em Authentication, no console do Firebase.`;
     }
     renderAdmin();
@@ -8725,7 +8803,7 @@ startupDone = true;
       source = { photoSrc: cropState.src, crop: { z: cropState.z, cx: cropState.cx, cy: cropState.cy } };
     }
     const saveBtn = form.querySelector('button[type=submit]'); saveBtn.disabled = true;
-    try { await Promise.all([fb.saveProfile(currentUser(), p), fb.setPhotoSource(currentUser(), source), fb.setPrivateProfile(fb.authUid(), { cpf, phone, sex: $('profileSex').value, maritalStatus: $('profileMarital').value, fishingFrequency: $('profileFrequency').value, modalities: readMods('profile') })]); }
+    try { if (cpf !== savedPrivate.cpf) await fb.claimCpf(cpf, fb.authUid()); await Promise.all([fb.saveProfile(currentUser(), p), fb.setPhotoSource(currentUser(), source), fb.setPrivateProfile(fb.authUid(), { cpf, phone, sex: $('profileSex').value, maritalStatus: $('profileMarital').value, fishingFrequency: $('profileFrequency').value, modalities: readMods('profile') })]); }
     catch (e2) { profileError.textContent = 'Não foi possível salvar o perfil. ' + fb.errMsg(e2); return; }
     finally { saveBtn.disabled = false; }
     stopCrop();
