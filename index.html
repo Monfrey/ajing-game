@@ -5835,6 +5835,8 @@ startupDone = true;
     let needResults = false;
     list.forEach(c => {
       if (champStatus(c) !== 'ended') return;
+      // campeonato encerrado e apurado: resultado gravado, sem alterações (só muda pelo botão "Recalcular resultado" do administrador)
+      if (c.settled && (c.champions || c.champion)) return;
       const entries = champPosts(c);
       if (Date.now() < champDeadline(c) || entries.some(p => p.status === 'pending')) {
         if (c.settled || c.champion || c.champions) { c.settled = false; c.champion = null; delete c.champions; changed = true; }
@@ -9391,7 +9393,7 @@ startupDone = true;
   }
 
   /* ===== Campeonatos: Arena Ajing e administração (arquivo campeonatos.js, carregado sob demanda) ===== */
-  const CHAMP_MOD_V = '4';
+  const CHAMP_MOD_V = '5';
   let champMod = null, champModLoading = null;
   const isShown = el => !!el && el.getClientRects().length > 0;
   const openChampRanking = id => { rankChampId = id; rankScope = 'champ'; setRankView('current'); showTab('ranking'); };

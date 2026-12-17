@@ -137,6 +137,8 @@ export function init(ctx) {
     list.forEach(c => {
       if (!c.metaRule || !activeComps(c).length || Date.now() < champDeadline(c)) return;
       if (champPosts(c).some(p => p.status === 'pending')) return;
+      // resultado já apurado fica gravado: só muda pelo botão "Recalcular resultado" (sem releituras nem regravações automáticas)
+      if (c.results) return;
       const res = computeResults(c);
       if (stableJSON(res) !== stableJSON(c.results || null)) { c.results = res; c.resultsAt = Date.now(); changed = true; }
     });
@@ -844,6 +846,7 @@ export function init(ctx) {
     $('champList').innerHTML = list.length ? list.map(c => { const st = champStatus(c);
       return `<li><span class="grow"><b>${esc(c.name)}</b><small>${champRange(c)} · inscrições: ${regRange(c)} · ${Array.isArray(c.registrations) ? c.registrations.length : 0} inscritos · banner ${champBanners[c.id] ? 'adicionado' : 'pendente'}${st === 'ended' ? champSummary(c) : ''}</small></span>
         <span class="req-status ${st === 'running' ? 'approved' : st === 'scheduled' ? 'pending' : ''}">${STAT[st]}</span>
+        ${st === 'ended' && activeComps(c).length ? `<button class="btn btn-ghost" type="button" data-ch-act="recalc" data-ch="${esc(c.id)}">Recalcular resultado</button>` : ''}
         ${activeComps(c).length ? `<button class="btn btn-ghost" type="button" data-ch-act="view" data-ch="${esc(c.id)}">Ver competições</button>` : ''}
         ${st !== 'ended' ? `<button class="btn btn-ghost" type="button" data-ch-act="edit" data-ch="${esc(c.id)}">Editar</button>` : ''}
         ${st === 'running' ? `<button class="btn btn-danger" type="button" data-ch-act="close" data-ch="${esc(c.id)}">Encerrar agora</button>` : ''}
@@ -855,6 +858,15 @@ export function init(ctx) {
     const list = getChamps(), c = list.find(x => x.id === b.dataset.ch); if (!c) return;
     $('champSaved').textContent = '';
     if (b.dataset.chAct === 'edit') return openChampForm(c);
+    if (b.dataset.chAct === 'recalc') {
+      if (!ctx.postsLoaded()) { await showNotice('Aguarde o carregamento das publicações (abra Membros e espere carregar) e tente de novo.'); return; }
+      if (champPosts(c).some(p => p.status === 'pending')) { await showNotice('Há publicações do campeonato aguardando validação. Resolva-as antes de recalcular.'); return; }
+      if (!(await askConfirm(`Recalcular o resultado de "${c.name}" com as publicações e inscrições atuais? O resultado gravado será substituído.`, { confirmText: 'Recalcular' }))) return;
+      const res = computeResults(c);
+      if (stableJSON(res) !== stableJSON(c.results || null)) { c.results = res; c.resultsAt = Date.now(); c.settled = false; saveChamps(list); settleChamps(); renderChampion(); $('champSaved').textContent = `Resultado de "${c.name}" recalculado.`; }
+      else $('champSaved').textContent = `O resultado de "${c.name}" já está correto, nada mudou.`;
+      return;
+    }
     if (b.dataset.chAct === 'view') { selectedEventId = c.id; showTab('events'); renderEvents(); window.scrollTo(0, 0); return; }
     if (b.dataset.chAct === 'close') {
       if (!(await askConfirm(`Encerrar "${c.name}" agora? O 1º lugar em pontos entre os inscritos será registrado como campeão e a classificação deste campeonato será encerrada.`, { danger: true, confirmText: 'Encerrar evento' }))) return;
