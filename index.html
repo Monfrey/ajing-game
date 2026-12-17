@@ -885,6 +885,17 @@ select{font:inherit;color:inherit}
 .award-now .none{grid-column:1/-1;max-width:530px}
 .champ-admin-list li{flex-wrap:wrap}
 .champ-admin-list .btn{min-height:30px;padding:4px 12px;font-size:.8rem}
+@media(max-width:720px){
+  /* celular: o nome e o resumo do campeonato ocupam a linha toda; status e botões vêm embaixo, em linha que quebra */
+  .admin-list.champ-admin-list{max-height:none;overflow:visible}
+  .admin-list.champ-admin-list li{gap:8px;padding:12px 10px}
+  .admin-list.champ-admin-list li .grow{flex:1 1 100%;min-width:100%;overflow:visible;white-space:normal;text-overflow:clip}
+  .admin-list.champ-admin-list li .grow b{display:block;font-size:.95rem;overflow-wrap:anywhere}
+  .admin-list.champ-admin-list li .grow small{overflow-wrap:anywhere;line-height:1.45}
+  .admin-list.champ-admin-list li .req-status{flex:0 0 auto}
+  .admin-list.champ-admin-list li .btn{flex:1 1 calc(50% - 8px);min-height:40px;white-space:normal;text-align:center}
+}
+}
 .ev-hero{padding:18px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);margin-bottom:12px;display:grid;gap:6px;justify-items:start}
 .ev-hero.running{border-left:4px solid var(--accent);background:color-mix(in srgb,var(--cyan) 6%,var(--bg))}
 .ev-hero h4{font-size:1.25rem;font-weight:800;font-stretch:85%}
