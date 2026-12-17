@@ -2751,13 +2751,6 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               </form>
               <p class="saved" id="userSaved" aria-live="polite"></p>
               <ul class="admin-list user-list" id="userAdminList"></ul>
-              <!-- TEMPORÁRIO: trava de CPF dos cadastros existentes. Remover do código depois do uso. -->
-              <div id="cpfBackfillBox" style="margin-top:32px;padding:18px;border:1px solid var(--line, #ccc);border-radius:14px;display:grid;gap:10px">
-                <h5 style="margin:0">Proteger CPFs já cadastrados (uma vez)</h5>
-                <p class="box-desc" style="margin:0">Registra a trava de CPF de todos os membros e solicitações que já existem e mostra se algum CPF aparece em mais de uma conta. Não apaga nem altera nenhum cadastro. Pode ser repetido sem problema.</p>
-                <div><button class="btn btn-ghost" id="cpfBackfillBtn" type="button">Proteger CPFs agora</button></div>
-                <div id="cpfBackfillResult" role="status" aria-live="polite"></div>
-              </div>
             </div>
         </section>
         <section class="panel" role="tabpanel" data-panel="profile" hidden>
@@ -3902,31 +3895,6 @@ const fb = {
   },
   releaseCpfOf: async uid => { // exclusão de usuário: libera o CPF dele para um novo cadastro
     const priv = await getDoc(fsDoc(fdb, 'privateProfiles', uid)); if (priv.exists() && priv.data().cpf) await fb.releaseCpf(priv.data().cpf, uid);
-  },
-  // TEMPORÁRIO: registra as travas dos CPFs que já existem e lista CPFs repetidos. Remover depois do uso.
-  backfillCpfLocks: async () => {
-    if (!fbIsAdmin()) throw new Error('Somente administradores.');
-    const digits = v => String(v || '').replace(/\D/g, '');
-    const [priv, apps, locks] = await Promise.all([getDocs(fsCol(fdb, 'privateProfiles')), getDocs(fsCol(fdb, 'memberApplications')), getDocs(fsCol(fdb, 'cpfLocks'))]);
-    const owner = new Map(locks.docs.map(d => [d.id, d.data().uid])), names = new Map();
-    const entries = [];
-    priv.docs.forEach(d => entries.push({ uid: d.id, cpf: digits(d.data().cpf), name: (C.users[d.id] || {}).username || d.id }));
-    apps.docs.forEach(d => { const a = d.data(); entries.push({ uid: d.id, cpf: digits(a.cpf), name: (a.username || d.id) + ' (solicitação)' }); });
-    entries.forEach(e => names.set(e.uid, e.name));
-    const toWrite = [], duplicates = []; let already = 0;
-    entries.forEach(e => {
-      if (e.cpf.length !== 11) return;
-      const cur = owner.get(e.cpf);
-      if (cur === undefined) { owner.set(e.cpf, e.uid); toWrite.push(e); }
-      else if (cur === e.uid) already++;
-      else duplicates.push({ cpf: e.cpf, name: e.name, other: names.get(cur) || (C.users[cur] || {}).username || cur });
-    });
-    for (let i = 0; i < toWrite.length; i += 400) {
-      const b = writeBatch(fdb);
-      toWrite.slice(i, i + 400).forEach(e => b.set(fsDoc(fdb, 'cpfLocks', e.cpf), { uid: e.uid, at: Date.now() }));
-      await b.commit();
-    }
-    return { created: toWrite.length, already, total: entries.length, duplicates };
   },
   // Exclui uma solicitação recusada e libera o CPF dela (só administradores; as regras também exigem)
   deleteMemberApplication: async uid => {
@@ -7031,19 +6999,6 @@ startupDone = true;
     button.disabled = true; $('moderatorError').textContent = '';
     try { if (approved) await fb.moderatorApproveSpeciesRequest({ id: request.id, speciesId: uid() }); else await fb.moderatorRejectSpeciesRequest(request.id); $('moderatorSaved').textContent = approved ? `Espécie ${request.name} aprovada e adicionada ao catálogo.` : `Solicitação de ${request.name} recusada.`; renderModeratorTools(); renderSpeciesSelect(); renderFeed(); }
     catch (err) { $('moderatorError').textContent = err?.code === 'already-exists' ? 'Essa espécie já existe no catálogo; solicitação não aprovada.' : 'Não foi possível registrar a decisão. Confira se as regras do Firestore foram publicadas.'; button.disabled = false; }
-  });
-  // TEMPORÁRIO: trava de CPF dos cadastros existentes. Remover este bloco e o card #cpfBackfillBox depois do uso.
-  $('cpfBackfillBtn').addEventListener('click', async () => {
-    if (!isAdmin()) return;
-    const button = $('cpfBackfillBtn'), out = $('cpfBackfillResult'); button.disabled = true; out.textContent = 'Conferindo os cadastros…';
-    const mask = c => `${c.slice(0, 3)}.***.***-${c.slice(9)}`;
-    try {
-      const r = await fb.backfillCpfLocks();
-      out.innerHTML = `<p>Pronto. Cadastros conferidos: ${r.total}. Travas novas: ${r.created}. Já protegidos: ${r.already}.</p>` + (r.duplicates.length
-        ? `<p><b>Atenção: ${r.duplicates.length} CPF(s) repetido(s).</b> A trava ficou com a primeira conta; confira as outras:</p><ul>${r.duplicates.map(d => `<li>CPF ${esc(mask(d.cpf))}: <b>${esc(d.name)}</b> repete o CPF de <b>${esc(d.other)}</b></li>`).join('')}</ul>`
-        : '<p>Nenhum CPF repetido encontrado.</p>');
-    } catch (error) { out.textContent = 'Não foi possível concluir: ' + ((error && (error.code || error.message)) || 'erro desconhecido') + '. Confira se as regras da fase 1 foram publicadas.'; }
-    finally { button.disabled = false; }
   });
   const showAdminSec = sec => {
     if (isModerator()) sec = 'moderation';
