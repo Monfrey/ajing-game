@@ -3928,6 +3928,47 @@ const fb = {
     }
     return { created: toWrite.length, already, total: entries.length, duplicates };
   },
+  // Exclui uma solicitação recusada e libera o CPF dela (só administradores; as regras também exigem)
+  deleteMemberApplication: async uid => {
+    const app = C.memberApplications[uid]; if (!app || app.status !== 'rejected') throw { code: 'not-found' };
+    if (app.cpf) await fb.releaseCpf(app.cpf, uid);
+    await deleteDoc(fsDoc(fdb, 'memberApplications', uid));
+    const rest = { ...C.memberApplications }; delete rest[uid]; C.memberApplications = rest;
+  },
+  // Apaga TODOS os dados de um usuário excluído: publicações (com fotos, miniaturas e auditorias), curtidas em publicações
+  // de outras pessoas, mensagens, perfil, solicitações, CPF/telefone e cadastro. O login (Authentication) só se apaga no console.
+  purgeUserData: async (uid, username, onProgress = () => {}) => {
+    if (!fbIsAdmin()) throw new Error('Somente administradores.');
+    const say = text => { try { onProgress(text); } catch (_) {} };
+    const chunk = (list, size) => { const out = []; for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size)); return out; };
+    const removeAll = async refs => { for (const part of chunk(refs, 400)) { const b = writeBatch(fdb); part.forEach(r => b.delete(r)); await b.commit(); } };
+    const result = { posts: 0, likes: 0 };
+    say('Apagando publicações…');
+    const mine = await getDocs(query(fsCol(fdb, 'posts'), where('user', '==', username)));
+    const postRefs = [];
+    mine.docs.forEach(d => ['posts', 'postAudits', 'postPhotos', 'postThumbs'].forEach(col => postRefs.push(fsDoc(fdb, col, d.id))));
+    await removeAll(postRefs); result.posts = mine.size;
+    if (mine.size) { const keep = { ...C.posts }; mine.docs.forEach(d => { delete keep[d.id]; }); C.posts = keep; }
+    say('Removendo curtidas…');
+    const liked = await getDocs(query(fsCol(fdb, 'posts'), where('likes', 'array-contains', username)));
+    for (const part of chunk(liked.docs, 400)) { const b = writeBatch(fdb); part.forEach(d => b.update(d.ref, { likes: arrayRemove(username) })); await b.commit(); }
+    result.likes = liked.size;
+    say('Apagando mensagens, perfil e solicitações…');
+    const refs = [];
+    (await getDocs(fsCol(fdb, 'memberMessages', username, 'messages'))).docs.forEach(d => refs.push(d.ref));
+    const reqs = await getDocs(query(fsCol(fdb, 'speciesRequests'), where('user', '==', username)));
+    reqs.docs.forEach(d => { refs.push(d.ref); refs.push(fsDoc(fdb, 'requestPhotos', d.id)); });
+    (await getDocs(query(fsCol(fdb, 'eventRequests'), where('user', '==', username)))).docs.forEach(d => refs.push(d.ref));
+    refs.push(fsDoc(fdb, 'profiles', username), fsDoc(fdb, 'photoSources', username));
+    await removeAll(refs);
+    const nextProfiles = { ...C.profiles }; delete nextProfiles[username]; C.profiles = nextProfiles;
+    if (uid) {
+      say('Apagando CPF, telefone e cadastro…');
+      await fb.releaseCpfOf(uid);
+      await removeAll([fsDoc(fdb, 'privateProfiles', uid), fsDoc(fdb, 'private', uid), fsDoc(fdb, 'memberApplications', uid)]);
+    }
+    return result;
+  },
   discardAccount: async () => { const u = fbAuth.currentUser; if (u) await u.delete(); },
   submitMemberApplication: async (uid, data) => {
     const app = { ...clean(data), uid, status: 'pending', created: Date.now() };
@@ -7752,7 +7793,9 @@ startupDone = true;
     }
     if (act === 'delete') {
       if (u.role === 'admin' && u.active !== false && activeAdmins(users).length === 1) { await showNotice('É preciso manter pelo menos um administrador ativo.'); return; }
-      if (!(await askConfirm(`Excluir "${u.username}" definitivamente? Para apenas bloquear o acesso, use Desativar.`, { danger: true, confirmText: 'Excluir' }))) return;
+      if (!(await askConfirm(`Excluir "${u.username}" definitivamente? Serão apagados todos os dados dessa pessoa: perfil, publicações com fotos, curtidas, mensagens, solicitações, CPF e telefone. Não dá para desfazer. Para apenas bloquear o acesso, use Desativar.`, { danger: true, confirmText: 'Excluir tudo' }))) return;
+      try { await fb.purgeUserData(u.uid, u.username, text => { $('userSaved').textContent = `${u.username}: ${text}`; }); }
+      catch (purgeErr) { $('userSaved').textContent = ''; await showNotice(`Não foi possível apagar todos os dados de ${u.username}; o usuário foi mantido. Tente de novo. (${(purgeErr && (purgeErr.code || purgeErr.message)) || 'erro'})`); renderAdmin(); return; }
       writeJSON('ajing-users', users.filter(x => x.username !== u.username));
       const champs = getChamps(); champs.forEach(c => {
         if (Array.isArray(c.registrations)) c.registrations = c.registrations.filter(name => name !== u.username);
@@ -7765,8 +7808,7 @@ startupDone = true;
       }
       renderChampion(); renderAll();
       if (editingUser === u.username) closeUserForm();
-      fb.releaseCpfOf(u.uid).catch(() => {}).then(() => fb.deletePrivate(u.uid)).catch(() => {});
-      $('userSaved').textContent = `Usuário ${u.username} excluído. Para apagar também o login, remova o e-mail em Authentication, no console do Firebase.`;
+      $('userSaved').textContent = `Usuário ${u.username} excluído com todos os dados. Para apagar também o login, remova o e-mail em Authentication, no console do Firebase.`;
     }
     renderAdmin();
   });
@@ -8957,7 +8999,7 @@ startupDone = true;
     if (membersPage.hidden || !adminPanel || adminPanel.hidden || !reqPanel || reqPanel.hidden) { requestsStale = true; return; }
     requestsStale = false;
     $('memberApplicationList').innerHTML = memberApplications.length ? memberApplications.map(app => `<li class="review-history-row" data-member-application="${esc(app.uid)}"><span class="grow"><b>${esc(app.username || 'Novo membro')}</b><small>${esc(app.fullName || 'Nome completo não informado')} · ${esc(app.city || 'Cidade não informada')} ${app.state ? ` · ${esc(app.state)}` : ''} · CPF ${app.cpf ? esc(formatCPF(app.cpf)) : 'não informado'} · Tel. ${app.phone ? esc(formatPhone(app.phone)) : 'não informado'}</small>${anglerSummary(app) ? `<small>${esc(anglerSummary(app))}</small>` : ''}<small>${esc(app.email || '')} · Solicitação em ${fmtShort(app.created)}</small></span><button class="btn btn-primary" type="button" data-member-application-act="approve">Aprovar acesso</button><button class="btn btn-danger" type="button" data-member-application-act="reject">Recusar acesso</button></li>`).join('') : '<li class="empty-row">Nenhum novo cadastro aguardando aprovação.</li>';
-    $('memberApplicationHistory').innerHTML = rejectedMemberApplications.length ? rejectedMemberApplications.map(app => `<li class="review-history-row" data-member-application="${esc(app.uid)}"><span class="grow"><b>${esc(app.username || 'Novo membro')}</b><small>${esc(app.email || '')} · Recusado em ${fmtShort(app.reviewed)}</small></span><button class="btn btn-ghost" type="button" data-member-application-act="reopen">Reabrir solicitação</button></li>`).join('') : '<li class="empty-row">Nenhum acesso recusado.</li>';
+    $('memberApplicationHistory').innerHTML = rejectedMemberApplications.length ? rejectedMemberApplications.map(app => `<li class="review-history-row" data-member-application="${esc(app.uid)}"><span class="grow"><b>${esc(app.username || 'Novo membro')}</b><small>${esc(app.email || '')} · Recusado em ${fmtShort(app.reviewed)}</small></span><button class="btn btn-ghost" type="button" data-member-application-act="reopen">Reabrir solicitação</button><button class="btn btn-danger" type="button" data-member-application-act="delete">Excluir</button></li>`).join('') : '<li class="empty-row">Nenhum acesso recusado.</li>';
     $('reqAdminList').innerHTML = pending.length ? pending.map(r => `<li class="req-card" data-req="${esc(r.id)}">
         <div class="rphoto" ${safeImageSrc(reqPhotos[r.id]) ? `style="background-image:url('${safeImageSrc(reqPhotos[r.id])}')"` : ''} role="img" aria-label="Foto enviada para ${esc(r.name)}"></div>
         <div>
@@ -9035,6 +9077,13 @@ startupDone = true;
       button.disabled = true; $('reqAdminError').textContent = ''; $('reqAdminSaved').textContent = '';
       try { await fb.reopenMemberApplication(uid); $('reqAdminSaved').textContent = `Solicitação de ${username || email} reaberta para análise.`; renderRequests(); }
       catch (reopenErr) { $('reqAdminError').textContent = fb.errMsg(reopenErr); button.disabled = false; }
+      return;
+    }
+    if (action === 'delete') {
+      if (app.status !== 'rejected' || !(await askConfirm(`Excluir definitivamente a solicitação recusada de ${username || email}? O CPF dessa pessoa fica livre para um novo cadastro. Esta ação não pode ser desfeita.`, { danger: true, confirmText: 'Excluir' }))) return;
+      button.disabled = true; $('reqAdminError').textContent = ''; $('reqAdminSaved').textContent = '';
+      try { await fb.deleteMemberApplication(uid); $('reqAdminSaved').textContent = `Solicitação de ${username || email} excluída. Se a pessoa quiser se cadastrar de novo com o mesmo e-mail, remova o login dela em Authentication, no console do Firebase.`; renderRequests(); }
+      catch (deleteErr) { $('reqAdminError').textContent = fb.errMsg(deleteErr); button.disabled = false; }
       return;
     }
     if (app.status !== 'pending') return renderRequests();
