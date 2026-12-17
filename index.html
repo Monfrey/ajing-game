@@ -3763,7 +3763,15 @@ const fb = {
   speciesMapReady: () => !!(C.config.rankScoreMeta && Number(C.config.rankScoreMeta.mapVersion) === 1),
   speciesMapDocs: () => Object.values(C.speciesMapSummaries || {}),
   dropSpeciesMap: () => dropCol('speciesMapSummaries'),
-  releaseRankLive: () => { dropCol('rankSummaries'); if (!deferredLoaded) dropCol('profiles'); },
+  releaseRankLive: () => {
+    dropCol('rankSummaries');
+    if (!deferredLoaded) {
+      // ao sair do Ranking a lista de perfis é fechada, mas o perfil da própria pessoa (foto do topo) é mantido
+      const own = fbUser() && fbUser().username, keep = own ? C.profiles[own] : null;
+      dropCol('profiles');
+      if (keep) C.profiles = { [own]: keep };
+    }
+  },
   scoreSummary: username => C.scoreSummaries[encodeURIComponent(String(username || '').trim())] || null,
   feedScoreReady: () => !!(C.config.feedScoreMeta && C.config.feedScoreMeta.ready === true && Number(C.config.feedScoreMeta.version) === 1),
   rebuildFeedScoreSummaries,
@@ -5337,6 +5345,38 @@ startupDone = true;
     hydrateQueued = true;
     requestAnimationFrame(() => { hydrateQueued = false; const roots = [...hydrateRoots]; hydrateRoots.clear(); roots.forEach(hydrateMedia); });
   }).observe(document.body, { childList: true, subtree: true });
+  // Atualização suave: ao trocar um cartão, a foto que já estava carregada passa para o novo (sem voltar ao esboço)
+  const mediaKey = img => `${img.dataset.postMedia}|${img.dataset.mediaV || 1}|${img.dataset.mediaSize}`;
+  const carryLoadedMedia = (from, to) => {
+    const loaded = new Map();
+    from.querySelectorAll('img[data-post-media][data-media-loaded]').forEach(img => loaded.set(mediaKey(img), img.src));
+    if (!loaded.size) return;
+    to.querySelectorAll('img[data-post-media]:not([data-media-loaded])').forEach(img => {
+      const src = loaded.get(mediaKey(img)); if (!src) return;
+      img.src = src; img.dataset.mediaLoaded = '1'; img.classList.remove('media-loading', 'media-preview');
+    });
+  };
+  // Lista por chave (ranking, membros): só troca o item cujo conteúdo mudou; os demais ficam intactos na tela
+  const patchKeyed = (container, items, cache) => {
+    const seen = new Set(), nodes = [];
+    items.forEach(({ key, html }) => {
+      seen.add(key);
+      let c = cache.get(key);
+      if (!c || c.node.parentNode !== container || c.html !== html) {
+        const t = document.createElement('template'); t.innerHTML = html.trim();
+        const node = t.content.firstElementChild;
+        if (c && c.node.parentNode === container) { carryLoadedMedia(c.node, node); c.node.replaceWith(node); }
+        c = { html, node }; cache.set(key, c);
+      }
+      nodes.push(c.node);
+    });
+    for (const [k, c] of cache) if (!seen.has(k)) { c.node.remove(); cache.delete(k); }
+    const keep = new Set(nodes);
+    [...container.childNodes].forEach(ch => { if (!keep.has(ch)) ch.remove(); });
+    let cursor = container.firstElementChild;
+    nodes.forEach(n => { if (n === cursor) cursor = cursor.nextElementSibling; else container.insertBefore(n, cursor); });
+  };
+  const rankRowCache = new Map(), memberCardCache = new Map();
   // Miniatura do feed a partir da foto completa (formato 4:5, 480 px de largura)
   const makeThumb = src => new Promise((resolve, reject) => {
     const img = new Image();
@@ -5384,7 +5424,7 @@ startupDone = true;
           const html = postHTML(p, true);
           const template = document.createElement('template'); template.innerHTML = html.trim();
           const node = template.content.firstElementChild;
-          if (cached && cached.node.parentNode === feed) cached.node.replaceWith(node);
+          if (cached && cached.node.parentNode === feed) { carryLoadedMedia(cached.node, node); cached.node.replaceWith(node); }
           feedRenderCache.set(p.id, { node, signature });
         }
         orderedNodes.push(feedRenderCache.get(p.id).node);
@@ -6222,11 +6262,11 @@ startupDone = true;
       ? (season.continuous ? 'Ainda não há capturas aprovadas no período contínuo. Os pontos e níveis dos perfis continuam acumulados.' : 'Ainda não há capturas aprovadas nesta temporada. Os pontos e níveis dos perfis continuam acumulados.')
       : 'Ainda não há capturas aprovadas no histórico do ranking geral.';
     const num = (r, k) => `<span class="rank-num ${k === key ? 'key' : ''}">${fmtNum(k === 'points' ? r.points : r.count)}</span>`;
-    $('rankList').innerHTML = rows.length ? `<li class="rank-row head" aria-hidden="true"><span>#</span><span></span><span>Membro</span><span class="rank-num">Pontos</span><span class="rank-num">Capturas</span></li>` +
-      rows.map(r => `<li class="rank-row ${r.pos <= 3 ? 'p' + r.pos : ''} ${r.user === me ? 'me' : ''}">
+    if (!rows.length) { rankRowCache.clear(); $('rankList').replaceChildren(); return; }
+    patchKeyed($('rankList'), [{ key: '__head', html: `<li class="rank-row head" aria-hidden="true"><span>#</span><span></span><span>Membro</span><span class="rank-num">Pontos</span><span class="rank-num">Capturas</span></li>` }, ...rows.map(r => ({ key: r.user, html: `<li class="rank-row ${r.pos <= 3 ? 'p' + r.pos : ''} ${r.user === me ? 'me' : ''}">
         <span class="rank-pos" aria-label="${r.pos}º lugar">${r.pos}</span>${miniCard(r.user)}
         <span class="rank-name">${esc(displayName(r.user))}<small>${(l => l ? `Nível ${l.n} · ${l.name}` : 'Rumo ao Nível 1')(levelInfo(userPoints(r.user)).cur)}${r.user === me ? ' · você' : ''}</small></span>
-        ${num(r, 'points')}${num(r, 'count')}</li>`).join('') : '';
+        ${num(r, 'points')}${num(r, 'count')}</li>` }))], rankRowCache);
   };
   let rankView = 'current';
   const setRankView = view => {
@@ -8456,13 +8496,16 @@ startupDone = true;
     const q = normalizeFeedSearch(memberFilter);
     const active = getUsers().filter(u => u.active !== false && u.username).sort((a,b) => displayName(a.username).localeCompare(displayName(b.username), 'pt-BR'));
     const list = active.filter(u => !q || [u.username, displayName(u.username), fishingName(u.username)].some(v => normalizeFeedSearch(v).includes(q)));
-    $('membersGrid').innerHTML = list.length ? list.map(u => {
+    if (!list.length) {
+      memberCardCache.clear();
+      $('membersGrid').innerHTML = '<div class="empty feed-empty"><h4>Nenhum membro encontrado</h4><p>Ajuste sua busca e tente novamente.</p></div>';
+    } else patchKeyed($('membersGrid'), list.map(u => {
       const card = freshCard();
       card.removeAttribute('id'); card.removeAttribute('style'); card.classList.remove('cropping'); card.classList.add('member-full-card');
       card.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
       fillCard(card, u.username, readProfileOf(u.username), false);
-      return `<button class="member-card-button" type="button" data-card-user="${esc(u.username)}" aria-label="Abrir portfólio de ${esc(displayName(u.username))}">${card.outerHTML}</button>`;
-    }).join('') : '<div class="empty feed-empty"><h4>Nenhum membro encontrado</h4><p>Ajuste sua busca e tente novamente.</p></div>';
+      return { key: u.username, html: `<button class="member-card-button" type="button" data-card-user="${esc(u.username)}" aria-label="Abrir portfólio de ${esc(displayName(u.username))}">${card.outerHTML}</button>` };
+    }), memberCardCache);
     fitMemberCards();
   };
   // As cartas da aba Membros são desenhadas com 220 px e reduzidas por inteiro (zoom) para caber na coluna,
