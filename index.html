@@ -4720,6 +4720,8 @@ startupDone = true;
         .then(() => { if (currentTabName() === 'events') renderEvents(); }).catch(() => {});
     }
     if (name === 'species' && currentUser()) {
+      // o mapa de capturas precisa de todas as publicações (antes só aparecia o que já estava carregado)
+      fb.ensure('posts').then(async () => { await loadPosts(); if (currentTabName() === 'species') renderSpecies(); }).catch(() => {});
       Promise.all([fb.ensure('requestPhotos'), isAdmin() ? fb.ensure('speciesRequests') : fb.ensureOwn('speciesRequests', 'user', currentUser())])
         .then(() => loadReqPhotos().then(renderRequests)).catch(() => {});
     }
