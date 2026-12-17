@@ -5260,7 +5260,15 @@ startupDone = true;
     } catch (error) { console.warn('Próxima página do feed:', error && error.code); }
     finally { feedPageLoading = false; }
   };
-  const refreshFeedSetup = () => { const notice = $('feedScoreSetup'); if (notice) notice.hidden = fb.feedScoreReady() || !isAdmin(); };
+  const refreshFeedSetup = () => {
+    const notice = $('feedScoreSetup'); if (!notice) return;
+    const mapPending = fb.feedScoreReady() && !fb.speciesMapReady();
+    notice.hidden = (fb.feedScoreReady() && !mapPending) || !isAdmin();
+    const text = notice.querySelector('p'); if (!text) return;
+    if (!notice.dataset.feedText) notice.dataset.feedText = text.textContent;
+    // feed já preparado, falta só o resumo do mapa de espécies (uma vez, após publicar as Functions)
+    text.textContent = mapPending ? 'Falta gerar o resumo do mapa de espécies (uma vez). Isso reduz as leituras ao abrir a aba Espécies. O feed não muda.' : notice.dataset.feedText;
+  };
   refreshFeedSetup();
   $('feedScoreSetupBtn').addEventListener('click', async () => {
     if (!isAdmin()) return;
