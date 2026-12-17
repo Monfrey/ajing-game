@@ -4767,9 +4767,12 @@ startupDone = true;
     if (authUIState !== null && authUIState !== logged) { try { renderHero(); } catch (_) {} }
     authUIState = logged;
   };
+  // O perfil do próprio usuário é lido logo após o login (1 leitura, guardada no aparelho por 15 min) para a foto do topo não esperar o feed
+  let ownProfileAsked = '';
   const updateUserChip = () => {
     syncAuthUI();
     const u = currentUser() || '', p = readProfile(), name = displayName(u);
+    if (u && !p.photo && ownProfileAsked !== u) { ownProfileAsked = u; fb.loadProfiles([u]).then(() => updateUserChip()).catch(() => {}); }
     $('membersGreeting').textContent = name;
     const mini = $('miniAvatar');
     const photo = safeImageSrc(p.photo);
