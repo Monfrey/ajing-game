@@ -321,3 +321,5 @@ exports.rebuildRankScoresOnConfigChange = onDocumentWritten({ document: 'config/
   await RANK_META.set({ ready: false, building: true, periodKey: period.key, periodStart: period.start, periodEnd: period.end, continuous: period.continuous, startedAt: FieldValue.serverTimestamp() }, { merge: true });
   await rebuildAllSafely(period);
 });
+
+exports.sendQueuedMail = require('./mail').sendQueuedMail;
