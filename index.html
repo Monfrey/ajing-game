@@ -2751,18 +2751,6 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               </form>
               <p class="saved" id="userSaved" aria-live="polite"></p>
               <ul class="admin-list user-list" id="userAdminList"></ul>
-              <!-- TEMPORÁRIO: zerar a plataforma para o lançamento. Remover do código depois do uso. -->
-              <div id="resetPlatformBox" style="margin-top:32px;padding:18px;border:1px solid var(--danger);border-radius:14px;display:grid;gap:10px">
-                <h5 style="margin:0;color:var(--danger)">Zerar a plataforma para o lançamento</h5>
-                <p class="box-desc" style="margin:0">Apaga <b>todas as publicações</b> (fotos, miniaturas, auditorias e mensagens de recusa) e zera os resumos de pontuação do feed, do ranking e do mapa de espécies. <b>Não há como desfazer.</b> Os campeonatos são apagados separadamente, na aba Campeonatos.</p>
-                <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="resetRankHistory" checked> Apagar o histórico de campeões do ranking</label>
-                <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="resetUserTitles" checked> Zerar anzóis de ouro, coroas e campeão da temporada dos usuários</label>
-                <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="resetSlides" checked> Remover os cartões de campeão do carrossel</label>
-                <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="resetBackup"> Já fiz o backup do Firestore</label>
-                <div class="field"><label for="resetWord">Digite ZERAR para liberar o botão</label><input id="resetWord" autocomplete="off" maxlength="10"></div>
-                <div><button class="btn btn-danger" id="resetPlatformBtn" type="button" disabled>Zerar agora</button></div>
-                <p class="saved" id="resetStatus" role="status" aria-live="polite"></p>
-              </div>
             </div>
         </section>
         <section class="panel" role="tabpanel" data-panel="profile" hidden>
@@ -3191,44 +3179,6 @@ const rebuildFeedScoreSummaries = async () => {
   const response = await call({});
   C.config = { ...C.config, feedScoreMeta: { ready: true, version: 1, postCount: response.data.posts, userCount: response.data.users } };
   return response.data;
-};
-// TEMPORÁRIO (lançamento): apaga todas as publicações e dados ligados a elas. Só administradores (as regras também exigem).
-const resetPlatform = async ({ rankHistory = false, userTitles = false } = {}, onProgress = () => {}) => {
-  if (!fbIsAdmin()) throw new Error('Somente administradores.');
-  const say = text => { try { onProgress(text); } catch (_) {} };
-  const chunk = (list, size) => { const out = []; for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size)); return out; };
-  say('Lendo a lista de publicações…');
-  const postIds = (await getDocs(fsCol(fdb, 'posts'))).docs.map(d => d.id);
-  let done = 0;
-  for (const part of chunk(postIds, 100)) { // 4 documentos por publicação = 400 operações por lote (limite 500)
-    const batch = writeBatch(fdb);
-    part.forEach(id => ['posts', 'postAudits', 'postPhotos', 'postThumbs'].forEach(col => batch.delete(fsDoc(fdb, col, id))));
-    await batch.commit(); done += part.length;
-    say(`Apagando publicações: ${done} de ${postIds.length}`);
-  }
-  const accounts = Object.entries(C.users || {}).filter(([, u]) => u && u.username);
-  let messages = 0;
-  for (const [, u] of accounts) {
-    const snap = await getDocs(fsCol(fdb, 'memberMessages', u.username, 'messages'));
-    for (const part of chunk(snap.docs, 400)) { const b = writeBatch(fdb); part.forEach(d => b.delete(d.ref)); await b.commit(); messages += part.length; }
-  }
-  say(`Mensagens de recusa apagadas: ${messages}`);
-  let history = 0;
-  if (rankHistory) {
-    const snap = await getDocs(fsCol(fdb, 'rankHistory'));
-    for (const part of chunk(snap.docs, 400)) { const b = writeBatch(fdb); part.forEach(d => b.delete(d.ref)); await b.commit(); history += part.length; }
-    say(`Histórico do ranking apagado: ${history}`);
-  }
-  if (userTitles) {
-    for (const part of chunk(accounts, 400)) {
-      const b = writeBatch(fdb);
-      part.forEach(([uid]) => b.update(fsDoc(fdb, 'users', uid), { seasonChampion: false, goldHooks: 0, championshipCrowns: [] }));
-      await b.commit();
-    }
-    say('Anzóis, coroas e campeão da temporada zerados.');
-  }
-  C.posts = {};
-  return { posts: postIds.length, messages, history };
 };
 const ensureRankScoreSummaries = async () => {
   if (!feedFunctionsApi) feedFunctionsApi = import('https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js');
@@ -3825,7 +3775,6 @@ const fb = {
   scoreSummary: username => C.scoreSummaries[encodeURIComponent(String(username || '').trim())] || null,
   feedScoreReady: () => !!(C.config.feedScoreMeta && C.config.feedScoreMeta.ready === true && Number(C.config.feedScoreMeta.version) === 1),
   rebuildFeedScoreSummaries,
-  resetPlatform,
   createSpeciesRequest,
   moderatorApproveSpeciesRequest: async request => {
     if (!fbIsModerator()) throw { code: 'permission-denied' };
@@ -6986,34 +6935,6 @@ startupDone = true;
     button.disabled = true; $('moderatorError').textContent = '';
     try { if (approved) await fb.moderatorApproveSpeciesRequest({ id: request.id, speciesId: uid() }); else await fb.moderatorRejectSpeciesRequest(request.id); $('moderatorSaved').textContent = approved ? `Espécie ${request.name} aprovada e adicionada ao catálogo.` : `Solicitação de ${request.name} recusada.`; renderModeratorTools(); renderSpeciesSelect(); renderFeed(); }
     catch (err) { $('moderatorError').textContent = err?.code === 'already-exists' ? 'Essa espécie já existe no catálogo; solicitação não aprovada.' : 'Não foi possível registrar a decisão. Confira se as regras do Firestore foram publicadas.'; button.disabled = false; }
-  });
-  // TEMPORÁRIO (lançamento): zerar a plataforma. Remover este bloco e o card #resetPlatformBox depois do uso.
-  const resetGate = () => { $('resetPlatformBtn').disabled = !($('resetWord').value.trim() === 'ZERAR' && $('resetBackup').checked); };
-  $('resetWord').addEventListener('input', resetGate); $('resetBackup').addEventListener('change', resetGate);
-  $('resetPlatformBtn').addEventListener('click', async () => {
-    if (!isAdmin()) return;
-    const button = $('resetPlatformBtn'), status = $('resetStatus');
-    if (!(await askConfirm('Todas as publicações serão apagadas definitivamente. Esta é a última confirmação.', { title: 'Zerar a plataforma?', confirmText: 'Apagar tudo', danger: true }))) return;
-    button.disabled = true; $('resetWord').disabled = true;
-    try {
-      const result = await fb.resetPlatform({ rankHistory: $('resetRankHistory').checked, userTitles: $('resetUserTitles').checked }, text => { status.textContent = text; });
-      if ($('resetSlides').checked) {
-        status.textContent = 'Removendo cartões de campeão do carrossel…';
-        if (!fb.hasData('slides')) throw new Error('O carrossel ainda está carregando; as publicações já foram apagadas. Recarregue e tente de novo só para o carrossel.');
-        heroSlides = heroSlides.filter(sl => sl.type !== 'champion' && sl.type !== 'champions');
-        heroSlides.forEach(sl => { if (sl.type === 'ranking-champion') { ['championUser', 'championSnap', 'titleShots', 'championStat', 'championThumbs'].forEach(k => { delete sl[k]; }); } });
-        await saveSlides();
-      }
-      status.textContent = 'Atualizando os resumos de pontuação…';
-      let summaryOk = true;
-      try { await fb.rebuildFeedScoreSummaries(); } catch (_) { summaryOk = false; }
-      status.textContent = `Pronto: ${fmtNum(result.posts)} publicações apagadas.` + (summaryOk ? ' A página vai recarregar.' : ' Os resumos não foram atualizados: use o botão "Preparar paginação" no Social Fish.');
-      if (summaryOk) setTimeout(() => location.reload(), 1800);
-    } catch (error) {
-      console.warn('Zerar plataforma:', error && error.code, error && error.message);
-      status.textContent = 'Parou no meio: ' + ((error && error.message) || 'erro desconhecido') + ' Nada foi desfeito; confira o que já foi apagado e rode de novo.';
-      button.disabled = false; $('resetWord').disabled = false;
-    }
   });
   const showAdminSec = sec => {
     if (isModerator()) sec = 'moderation';
