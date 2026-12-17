@@ -3940,7 +3940,13 @@ const fb = {
   discardAccount: async () => { const u = fbAuth.currentUser; if (u) await u.delete(); },
   submitMemberApplication: async (uid, data) => {
     const app = { ...clean(data), uid, status: 'pending', created: Date.now() };
-    await setDoc(fsDoc(fdb, 'memberApplications', uid), app); C.memberApplications = { ...C.memberApplications, [uid]: app };
+    // Trava do CPF e solicitação são gravadas juntas (lote): ou entram as duas ou nenhuma, e a trava só existe se houver uma solicitação com aquele CPF
+    const lockId = String(app.cpf || '').replace(/\D/g, '');
+    try {
+      if (lockId.length === 11) { const batch = writeBatch(fdb); batch.set(fsDoc(fdb, 'cpfLocks', lockId), { uid, at: Date.now() }); batch.set(fsDoc(fdb, 'memberApplications', uid), app); await batch.commit(); }
+      else await setDoc(fsDoc(fdb, 'memberApplications', uid), app);
+    } catch (e) { if (e && e.code === 'permission-denied') throw { code: 'signup/denied' }; throw e; }
+    C.memberApplications = { ...C.memberApplications, [uid]: app };
     // o e-mail nunca impede o cadastro
     try {
       const saved = await loadMailTemplates(), tools = await mailTools();
@@ -3999,7 +4005,13 @@ const fb = {
   getEmail: async uid => { const s = await getDoc(fsDoc(fdb, 'private', uid)); return s.exists() ? s.data().email || '' : ''; },
   getPublicProfileForChampion: async username => { const s = await getDoc(fsDoc(fdb, 'profiles', username)); return s.exists() ? s.data() : {}; },
   getPrivateProfile: async uid => { const s = await getDoc(fsDoc(fdb, 'privateProfiles', uid)); return s.exists() ? s.data() : {}; },
-  setPrivateProfile: (uid, data) => setDoc(fsDoc(fdb, 'privateProfiles', uid), clean(data), { merge: true }),
+  // claim = true: grava a trava do CPF e o perfil privado juntos (lote). Sem claim, grava só o perfil privado.
+  setPrivateProfile: async (uid, data, claim) => {
+    const lockId = String((data && data.cpf) || '').replace(/\D/g, '');
+    if (!claim || lockId.length !== 11) return setDoc(fsDoc(fdb, 'privateProfiles', uid), clean(data), { merge: true });
+    try { const batch = writeBatch(fdb); batch.set(fsDoc(fdb, 'cpfLocks', lockId), { uid, at: Date.now() }); batch.set(fsDoc(fdb, 'privateProfiles', uid), clean(data), { merge: true }); await batch.commit(); }
+    catch (e) { if (e && e.code === 'permission-denied') throw { code: 'cpf/duplicate' }; throw e; }
+  },
   deletePrivate: uid => deleteDoc(fsDoc(fdb, 'private', uid)),
   postsLoaded: () => deferredLoaded,
   hasData: name => !!gotData[name],
@@ -4076,6 +4088,7 @@ const fb = {
   errMsg: e => {
     if (e && e.code === 'species/in-use') return 'A lista não foi alterada: há espécies ainda ligadas a publicações. Use “Recuperar espécies” para restaurá-las ou confirme uma remoção pela ação própria.';
     if (e && e.code === 'species/invalid-backup') return `A última planilha salva contém ${Number(e.count) || 'mais de 1.000'} espécies únicas, acima do limite de importação. Nada foi alterado; reimporte a planilha correta para substituir o backup.`;
+    if (e && e.code === 'signup/denied') return 'Não foi possível concluir o cadastro. O CPF pode já estar cadastrado (cada CPF só pode ter uma conta) ou algum dado foi recusado. Confira os campos e tente de novo; se o problema continuar, fale com a administração.';
     if (e && e.code === 'cpf/duplicate') return 'Este CPF já está cadastrado. Cada CPF só pode ter uma conta. Se for você, entre com a sua conta ou use “Esqueci minha senha”; em caso de dúvida, fale com a administração.';
     if (e && e.code === 'invalid-argument') return `O Firestore rejeitou os dados enviados (${String(e.message || 'invalid-argument').slice(0, 260)}).`;
     return AUTH_MSG[e && e.code] || (e && e.code ? `Erro do servidor (${e.code}).` : 'Não foi possível concluir. Tente de novo.');
@@ -4684,12 +4697,11 @@ startupDone = true;
     try {
       if (getUsers().some(u => norm(u.username) === norm(name))) { err.textContent = 'Esse nome já está em uso. Escolha outro.'; $('signupName').focus(); return; }
       uid = await fb.registerAccount(email, pass);
-      await fb.claimCpf(cpf, uid);
       const screenMessage = await fb.submitMemberApplication(uid, { username: name, fullName, city, state, cpf, phone, email, sex, maritalStatus, fishingFrequency, modalities, termsAcceptedAt: signupAcceptedAt, adultDeclarationAcceptedAt: signupAcceptedAt });
       await fb.signOut(); signupForm.reset(); $('signupMailNote').textContent = screenMessage; $('signupMailNote').hidden = !screenMessage; $('signupDefaultNote').hidden = !!screenMessage; setSignupSuccess(true);
     } catch (signupErr) {
       // CPF repetido: apaga o login recém-criado para que o e-mail possa ser usado de novo no cadastro correto
-      if (uid) { try { if (signupErr && signupErr.code === 'cpf/duplicate') await fb.discardAccount(); else await fb.signOut(); } catch (_) { try { await fb.signOut(); } catch (__) {} } }
+      if (uid) { try { if (signupErr && (signupErr.code === 'cpf/duplicate' || signupErr.code === 'signup/denied')) await fb.discardAccount(); else await fb.signOut(); } catch (_) { try { await fb.signOut(); } catch (__) {} } }
       err.textContent = fb.errMsg(signupErr);
     } finally { btn.disabled = false; }
   });
@@ -7033,7 +7045,7 @@ startupDone = true;
       crown: '<path d="m3 7 5 4 4-7 4 7 5-4-2 13H5L3 7z"/><path d="M6 16h12"/>',
       key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M17 6l3 3M14 9l2 2"/>'
     };
-    const ub = (act, u, label, path, cls) => `<button class="post-del ${cls || ''}" type="button" data-user-act="${act}" data-user="${esc(u)}" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg></button>`;
+    const ub = (act, u, label, path, cls) => `<button class="post-del ${cls || ''}" type="button" data-user-act="${act}" data-user="${esc(u)}" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg></button>`;
     $('userAdminList').innerHTML = getUsers().map(u => { const self = u.username === me, off = u.active === false;
       const hookCount = Math.max(0, Number(u.goldHooks) || 0);
       const roleLabel = u.role === 'admin' ? 'Administrador' : u.role === 'moderator' ? 'Moderador' : 'Membro';
@@ -8800,7 +8812,11 @@ startupDone = true;
       source = { photoSrc: cropState.src, crop: { z: cropState.z, cx: cropState.cx, cy: cropState.cy } };
     }
     const saveBtn = form.querySelector('button[type=submit]'); saveBtn.disabled = true;
-    try { if (cpf !== savedPrivate.cpf) await fb.claimCpf(cpf, fb.authUid()); await Promise.all([fb.saveProfile(currentUser(), p), fb.setPhotoSource(currentUser(), source), fb.setPrivateProfile(fb.authUid(), { cpf, phone, sex: $('profileSex').value, maritalStatus: $('profileMarital').value, fishingFrequency: $('profileFrequency').value, modalities: readMods('profile') })]); }
+    try {
+      const privateData = { cpf, phone, sex: $('profileSex').value, maritalStatus: $('profileMarital').value, fishingFrequency: $('profileFrequency').value, modalities: readMods('profile') };
+      if (cpf !== savedPrivate.cpf) { await fb.setPrivateProfile(fb.authUid(), privateData, true); await Promise.all([fb.saveProfile(currentUser(), p), fb.setPhotoSource(currentUser(), source)]); }
+      else await Promise.all([fb.saveProfile(currentUser(), p), fb.setPhotoSource(currentUser(), source), fb.setPrivateProfile(fb.authUid(), privateData)]);
+    }
     catch (e2) { profileError.textContent = 'Não foi possível salvar o perfil. ' + fb.errMsg(e2); return; }
     finally { saveBtn.disabled = false; }
     stopCrop();
