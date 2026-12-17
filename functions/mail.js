@@ -7,7 +7,7 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const logger = require('firebase-functions/logger');
 
 const GMAIL_APP_PASSWORD = defineSecret('GMAIL_APP_PASSWORD');
-const SENDER = 'ajing.game.br@gmail.com';
+const SENDER = 'cadastro.ajing.game.br@gmail.com';
 const FROM = `Ajing Game <${SENDER}>`;
 
 exports.sendQueuedMail = onDocumentCreated({
