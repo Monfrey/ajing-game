@@ -3388,7 +3388,10 @@ const syncCol = (name, entries, remote = true) => {
       if (same(prev[id], data)) return;
       // Atualização de um registro que já existia: usa updateDoc, que só altera documentos existentes no banco.
       // Assim, um aparelho com dados antigos em cache não recria um registro que foi excluído em outro lugar.
-      const patch = { ...data };
+      // Envia só os campos que mudaram: um aparelho com dados antigos não sobrescreve campos que ele não alterou
+      // (ex.: ao gravar o resultado de um campeonato, não devolve a lista de inscritos antiga).
+      const patch = {};
+      Object.keys(data).forEach(k => { if (!(k in prev[id]) || !same(prev[id][k], data[k])) patch[k] = data[k]; });
       Object.keys(prev[id]).forEach(k => { if (!(k in data)) patch[k] = deleteField(); });
       ops.push(updateDoc(fsDoc(fdb, name, id), patch).catch(err => { if (err && err.code === 'not-found') return; throw err; }));
     });
@@ -5825,6 +5828,8 @@ startupDone = true;
   const champPosts = c => c ? posts.filter(p => champPostInPeriod(c, p) && (!Array.isArray(c.registrations) || c.registrations.includes(p.user))) : [];
   // Ao terminar, o 1º lugar em pontos é registrado como campeão (definitivo)
   const settleChamps = () => {
+    // sem todas as publicações carregadas (feed paginado) a apuração ficaria incompleta e apagaria campeões
+    if (!fb.postsLoaded()) return;
     const list = getChamps(); let changed = false;
     let needResults = false;
     list.forEach(c => {
@@ -6842,7 +6847,7 @@ startupDone = true;
       fb.ensure('postAudits');
       fb.ensureAdminRequests().then(() => { if (requestsStale) renderRequests(); }).catch(() => {});
     }
-    if (sec === 'award') { if (isAdmin() && !membersPage.hidden) fb.ensureDeferred(); renderAward(); }
+    if (sec === 'award') { if (isAdmin() && !membersPage.hidden) fb.ensureDeferred().then(async () => { await loadPosts(); renderAward(); }).catch(() => {}); renderAward(); }
     if (sec === 'moderation' && isModerator() && !membersPage.hidden) fb.ensureModeratorRequests().then(renderModeratorTools).catch(() => { $('moderatorError').textContent = 'Não foi possível carregar as filas de moderação.'; });
   };
   document.querySelectorAll('[data-admin-sec]').forEach(b => b.addEventListener('click', () => showAdminSec(b.dataset.adminSec)));
@@ -9386,12 +9391,12 @@ startupDone = true;
   }
 
   /* ===== Campeonatos: Arena Ajing e administração (arquivo campeonatos.js, carregado sob demanda) ===== */
-  const CHAMP_MOD_V = '2';
+  const CHAMP_MOD_V = '3';
   let champMod = null, champModLoading = null;
   const isShown = el => !!el && el.getClientRects().length > 0;
   const openChampRanking = id => { rankChampId = id; rankScope = 'champ'; setRankView('current'); showTab('ranking'); };
   const champCtx = () => ({ $, activeChamp, askConfirm, champRange, champRankRows, champStatus, currentRankSeason, currentUser, daysUntil, displayName, esc, fmtDay, fmtNum, getChamps, isAdmin, rankRows, rankSchedulePeriods, renderAll, renderChampion, renderRanking, resetTabHome, resizeImage, saveChamps, seasonRange, setChampBanner, setRankView, showNotice, showTab, showToast, softFocus, uid, openChampRanking,
-    fmtHour, champDeadline, champPosts, champPostInPeriod, getSpecies, isPostScored, postImgAttrs, openPostView, settleChamps, champHasSizeComp, CHAMP_POST_GRACE,
+    fmtHour, champDeadline, champPosts, champPostInPeriod, getSpecies, isPostScored, postImgAttrs, openPostView, settleChamps, champHasSizeComp, CHAMP_POST_GRACE, postsLoaded: () => fb.postsLoaded(),
     champCardClone, posts: () => posts, champBanners: () => champBanners });
   const loadChampMod = () => champModLoading || (champModLoading = import(`./campeonatos.js?v=${CHAMP_MOD_V}`)
     .then(m => { champMod = m.init(champCtx()); champMod.renderEvents(); champMod.renderAward(); return champMod; })
