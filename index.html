@@ -3218,7 +3218,7 @@ const FIRST_COLS = PUBLIC_COLS.filter(name => !DEFERRED_COLS.includes(name) && n
 // Imagens usadas apenas na área autenticada não são baixadas para visitantes da página pública.
 const MEMBER_COLS = ['banners', 'eventRequests', 'speciesRequests', 'requestPhotos'];
 // Carregadas só quando uma tela precisa delas (economiza leituras do plano gratuito)
-const LAZY_COLS = ['postAudits', 'contactMessages', 'contactUnread', 'rankSummaries'];
+const LAZY_COLS = ['postAudits', 'contactMessages', 'contactUnread', 'rankSummaries', 'speciesMapSummaries'];
 const C = {}; [...PUBLIC_COLS, ...MEMBER_COLS, ...LAZY_COLS].forEach(n => { C[n] = {}; }); C.memberApplications = {}; C.speciesRequestsPending = {}; C.scoreSummaries = {};
 C.postAudits = {}; C.memberMessages = {};
 const fbHooks = { refresh: null, notifications: null };
@@ -3323,7 +3323,7 @@ const attachMember = async on => {
   if (!on) {
     attachNotificationListeners(false);
     MEMBER_COLS.forEach(n => dropCol(n));
-    ['memberMessages', 'memberApplications', 'speciesRequestsPending', 'postAudits', 'contactMessages', 'contactUnread', 'rankSummaries'].forEach(dropCol);
+    ['memberMessages', 'memberApplications', 'speciesRequestsPending', 'postAudits', 'contactMessages', 'contactUnread', 'rankSummaries', 'speciesMapSummaries'].forEach(dropCol);
     C.scoreSummaries = {};
     C.memberMessages = {}; C.memberApplications = {};
     return;
@@ -3759,6 +3759,10 @@ const fb = {
   rankSummary: username => C.rankSummaries[encodeURIComponent(String(username || '').trim())] || null,
   ensureRankScoreSummaries,
   rankScoreReady: periodKey => !!(C.config.rankScoreMeta && C.config.rankScoreMeta.ready === true && Number(C.config.rankScoreMeta.version) === 1 && (!periodKey || C.config.rankScoreMeta.periodKey === periodKey)),
+  // Resumo do mapa de espécies (gerado pelas functions): o mapa é montado sem baixar todas as publicações
+  speciesMapReady: () => !!(C.config.rankScoreMeta && Number(C.config.rankScoreMeta.mapVersion) === 1),
+  speciesMapDocs: () => Object.values(C.speciesMapSummaries || {}),
+  dropSpeciesMap: () => dropCol('speciesMapSummaries'),
   releaseRankLive: () => { dropCol('rankSummaries'); if (!deferredLoaded) dropCol('profiles'); },
   scoreSummary: username => C.scoreSummaries[encodeURIComponent(String(username || '').trim())] || null,
   feedScoreReady: () => !!(C.config.feedScoreMeta && C.config.feedScoreMeta.ready === true && Number(C.config.feedScoreMeta.version) === 1),
@@ -4720,8 +4724,8 @@ startupDone = true;
         .then(() => { if (currentTabName() === 'events') renderEvents(); }).catch(() => {});
     }
     if (name === 'species' && currentUser()) {
-      // o mapa de capturas precisa de todas as publicações (antes só aparecia o que já estava carregado)
-      fb.ensure('posts').then(async () => { await loadPosts(); if (currentTabName() === 'species') renderSpecies(); }).catch(() => {});
+      // o mapa de capturas usa o resumo pronto (poucas leituras); sem o resumo, carrega todas as publicações como antes
+      loadSpeciesMapData();
       Promise.all([fb.ensure('requestPhotos'), isAdmin() ? fb.ensure('speciesRequests') : fb.ensureOwn('speciesRequests', 'user', currentUser())])
         .then(() => loadReqPhotos().then(renderRequests)).catch(() => {});
     }
@@ -6347,13 +6351,35 @@ startupDone = true;
     .catch(err => { munPromise = null; throw err; }));
   // Aba Espécies: mapa de capturas (arquivo mapa-especies.js, carregado só quando a aba é aberta)
   let speciesMap = null, speciesMapLoading = null;
+  let speciesMapPseudo = null, speciesMapAt = 0, speciesMapAsking = false;
+  const loadSpeciesMapData = () => {
+    const viaPosts = () => fb.ensure('posts').then(async () => { await loadPosts(); if (currentTabName() === 'species') renderSpecies(); }).catch(() => {});
+    if (fb.postsLoaded() || !fb.speciesMapReady()) { viaPosts(); return; }
+    if (speciesMapPseudo && Date.now() - speciesMapAt < 600000) { renderSpecies(); return; }
+    if (speciesMapAsking) return;
+    speciesMapAsking = true;
+    fb.ensure('speciesMapSummaries').then(async () => {
+      // se o servidor demorar, espera um pouco antes de desistir (a primeira resposta pode chegar depois do limite)
+      for (let i = 0; i < 20 && !fb.speciesMapDocs().length; i++) await new Promise(r => setTimeout(r, 300));
+      const docs = fb.speciesMapDocs();
+      fb.dropSpeciesMap(); // leitura única: sem escuta aberta, sem leituras extras a cada pontuação
+      if (!docs.length) throw new Error('sem resumo');
+      const out = [];
+      docs.forEach(d => (Array.isArray(d.cells) ? d.cells : []).forEach(c => {
+        for (let i = 0, n = Math.max(0, Number(c.c) || 0); i < n; i++) out.push({ speciesId: c.s || '', speciesName: c.n || '', mun: c.m || 0, place: c.p || '' });
+      }));
+      speciesMapPseudo = out; speciesMapAt = Date.now();
+      if (currentTabName() === 'species') renderSpecies();
+    }).catch(() => { fb.dropSpeciesMap(); speciesMapPseudo = null; viaPosts(); })
+      .finally(() => { speciesMapAsking = false; });
+  };
   const renderSpecies = () => {
     if (speciesMap) { speciesMap.update(); return; }
     if (speciesMapLoading) return;
     const root = $('spMapRoot');
     speciesMapLoading = Promise.all([import('./mapa-especies.js'), loadMunicipios()])
       .then(([mod, M]) => { // mapa de avistamentos: toda publicação com espécie entra (a recusa vale só para a pontuação)
-        speciesMap = mod.createSpeciesMap({ root, mun: M, getSpecies, getPosts: () => posts, isCounted: p => !!(p.speciesId || p.speciesName), esc }); })
+        speciesMap = mod.createSpeciesMap({ root, mun: M, getSpecies, getPosts: () => (!fb.postsLoaded() && speciesMapPseudo) ? speciesMapPseudo : posts, isCounted: p => !!(p.speciesId || p.speciesName), esc }); })
       .catch(() => { root.innerHTML = '<p class="spm-empty">Não foi possível carregar o mapa. Verifique a conexão e tente novamente.</p>'; })
       .finally(() => { speciesMapLoading = null; });
   };
