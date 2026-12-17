@@ -5285,7 +5285,7 @@ startupDone = true;
       img.src = src; img.dataset.mediaLoaded = '1'; img.classList.remove('media-loading', 'media-preview');
     }
   };
-  const mediaObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) { mediaObserver.unobserve(e.target); loadMediaImg(e.target); } }), { rootMargin: '600px 0px' }) : null;
+  const mediaObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) { mediaObserver.unobserve(e.target); loadMediaImg(e.target); } }), { rootMargin: '900px 0px' }) : null;
   const hydrateMedia = root => {
     if (!root) return;
     const images = [];
@@ -5827,6 +5827,7 @@ startupDone = true;
   const captureTimeOf = audit => audit && !audit.dateUnverified && !audit.possibleScreenshot && audit.imageTime > 0 ? Math.round(audit.imageTime) : 0;
   const champPosts = c => c ? posts.filter(p => champPostInPeriod(c, p) && (!Array.isArray(c.registrations) || c.registrations.includes(p.user))) : [];
   // Ao terminar, o 1º lugar em pontos é registrado como campeão (definitivo)
+  const stableJSON = v => JSON.stringify(v, (k, val) => val && typeof val === 'object' && !Array.isArray(val) ? Object.fromEntries(Object.keys(val).sort().map(x => [x, val[x]])) : val);
   const settleChamps = () => {
     // sem todas as publicações carregadas (feed paginado) a apuração ficaria incompleta e apagaria campeões
     if (!fb.postsLoaded()) return;
@@ -5849,7 +5850,7 @@ startupDone = true;
           return { key, title: r.label || '', user: r.user, value: r.value ?? null, unit: r.unit || '', points: pr.points, count: pr.count };
         });
         const first = champions[0] ? { user: champions[0].user, points: champions[0].points, count: champions[0].count } : null;
-        if (!c.settled || JSON.stringify(c.champions || null) !== JSON.stringify(champions)) { c.champions = champions; c.champion = first; c.settled = true; changed = true; }
+        if (!c.settled || stableJSON(c.champions || null) !== stableJSON(champions)) { c.champions = champions; c.champion = first; c.settled = true; changed = true; }
         return;
       }
       const w = byPoints[0];
@@ -7742,12 +7743,11 @@ startupDone = true;
      as publicações carregadas, grava no próprio slide (já lido por todos no início) os números da carta de cada campeão
      e a miniatura da captura de cada título. Só grava quando algo muda (no máximo a cada 30 min). */
   const shotKey = tt => String(tt && tt.key || '').replace(/[^\w:-]/g, '_');
-  const stableJSON = v => JSON.stringify(v, (k, val) => val && typeof val === 'object' && !Array.isArray(val) ? Object.fromEntries(Object.keys(val).sort().map(x => [x, val[x]])) : val);
   const snapSocial = p => { const out = {}; Object.keys(SOCIALS).forEach(net => { const x = p && p.social && p.social[net]; if (x && SOCIAL_URL_OK.test(String(x.url || ''))) out[net] = { handle: String(x.handle || '').slice(0, 40), url: String(x.url) }; }); return out; };
   const shotThumb = async post => {
     let data = post.photo;
     if (!data) { try { data = await postsDB.media(post.id, post.photoV || 1, 'thumb'); } catch (_) { data = ''; } }
-    return data ? compactChampionThumb(data, [[240, .5], [200, .42], [160, .34], [128, .3]], 22000) : '';
+    return data ? compactChampionThumb(data, [[200, .45], [160, .38], [128, .32], [96, .28]], 12000) : '';
   };
   const snapOfUser = async (u, rowsP, rowsC) => {
     let prof = readProfileOf(u);
@@ -7778,7 +7778,7 @@ startupDone = true;
           for (const tt of c ? champsTitles(c) : []) {
             const post = titlePhoto(slide.photos, c, tt); if (!post) continue;
             const old = slide.titleShots && slide.titleShots[shotKey(tt)];
-            if (old && old.id === post.id && old.th) { shots[shotKey(tt)] = old; continue; }
+            if (old && old.id === post.id && old.th && old.th.length <= 12500) { shots[shotKey(tt)] = old; continue; }
             const th = await shotThumb(post); if (th) shots[shotKey(tt)] = { id: post.id, sp: String(post.speciesName || '').slice(0, 60), th };
           }
         } else {
@@ -9391,7 +9391,7 @@ startupDone = true;
   }
 
   /* ===== Campeonatos: Arena Ajing e administração (arquivo campeonatos.js, carregado sob demanda) ===== */
-  const CHAMP_MOD_V = '3';
+  const CHAMP_MOD_V = '4';
   let champMod = null, champModLoading = null;
   const isShown = el => !!el && el.getClientRects().length > 0;
   const openChampRanking = id => { rankChampId = id; rankScope = 'champ'; setRankView('current'); showTab('ranking'); };

@@ -127,14 +127,18 @@ export function init(ctx) {
   };
   // Registro dos resultados (administrador): após o prazo de envio, sem capturas aguardando validação.
   // Recalculado se uma captura for editada, excluída ou invalidada depois.
+  // O Firestore devolve os campos em ordem alfabética: comparar sem depender da ordem (senão todo recálculo parece uma mudança,
+  // regrava o campeonato e a tela é redesenhada em ciclo, piscando)
+  const stableJSON = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(y => [y, x[y]])) : x);
   const settleResults = () => {
-    if (!isAdmin()) return;
+    // só apura com todas as publicações carregadas: com a lista parcial, o resultado salvo ficaria errado
+    if (!isAdmin() || !ctx.postsLoaded()) return;
     const list = getChamps(); let changed = false;
     list.forEach(c => {
       if (!c.metaRule || !activeComps(c).length || Date.now() < champDeadline(c)) return;
       if (champPosts(c).some(p => p.status === 'pending')) return;
       const res = computeResults(c);
-      if (JSON.stringify(res) !== JSON.stringify(c.results || null)) { c.results = res; c.resultsAt = Date.now(); changed = true; }
+      if (stableJSON(res) !== stableJSON(c.results || null)) { c.results = res; c.resultsAt = Date.now(); changed = true; }
     });
     if (changed) { saveChamps(list); settleChamps(); renderChampion(); }
   };
