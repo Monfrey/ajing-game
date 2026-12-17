@@ -4694,6 +4694,7 @@ startupDone = true;
   const forgetSession = () => { try { localStorage.removeItem('ajing-session-role'); localStorage.removeItem('ajing-session-name'); } catch (_) {} };
   const showTab = name => {
     if (name === 'admin' && !canModerate()) name = 'social';
+    if (name !== 'species') fb.dropSpeciesMap();
     if (name === 'members') requestAnimationFrame(() => { try { fitMemberCards(); } catch (_) {} });
     if (name === 'admin' && isAdmin() && (store.get('ajing-admin-sec', true) || 'carousel') === 'requests') { fb.ensureDeferred(); fb.ensure('postAudits'); }
     if (name === 'admin' && isModerator()) { fb.ensure('posts').then(async () => { await loadPosts(); renderModeratorTools(); }).catch(() => {}); }
@@ -5750,6 +5751,8 @@ startupDone = true;
           if (!(autoOk && base.captureTime && e && e.code === 'permission-denied')) throw e;
           autoApproved = false; await postsDB.create({ ...base, status: 'pending' }, auditData, media);
         }
+        // o mapa de quem publica já mostra a nova captura, sem esperar o resumo do servidor
+        if (speciesMapPseudo) speciesMapPseudo.push({ speciesId: sp.id || '', speciesName: sp.name || '', mun: munCode || 0, place: place || '' });
       }
       const editedId = job.editId;
       await loadPosts();
@@ -6359,24 +6362,29 @@ startupDone = true;
     .catch(err => { munPromise = null; throw err; }));
   // Aba Espécies: mapa de capturas (arquivo mapa-especies.js, carregado só quando a aba é aberta)
   let speciesMap = null, speciesMapLoading = null;
-  let speciesMapPseudo = null, speciesMapAt = 0, speciesMapAsking = false;
+  let speciesMapPseudo = null, speciesMapAsking = false;
+  // monta a lista do mapa a partir dos resumos (um item por captura); false se ainda não há resumo
+  const buildSpeciesMapPseudo = () => {
+    const docs = fb.speciesMapDocs(); if (!docs.length) return false;
+    const out = [];
+    docs.forEach(d => (Array.isArray(d.cells) ? d.cells : []).forEach(c => {
+      for (let i = 0, n = Math.max(0, Number(c.c) || 0); i < n; i++) out.push({ speciesId: c.s || '', speciesName: c.n || '', mun: c.m || 0, place: c.p || '' });
+    }));
+    speciesMapPseudo = out; return true;
+  };
+  // Enquanto a aba Espécies está aberta o resumo fica em tempo real (1 leitura por documento alterado);
+  // ao sair da aba a escuta é fechada.
   const loadSpeciesMapData = () => {
     const viaPosts = () => fb.ensure('posts').then(async () => { await loadPosts(); if (currentTabName() === 'species') renderSpecies(); }).catch(() => {});
     if (fb.postsLoaded() || !fb.speciesMapReady()) { viaPosts(); return; }
-    if (speciesMapPseudo && Date.now() - speciesMapAt < 600000) { renderSpecies(); return; }
+    if (speciesMapPseudo) renderSpecies(); // mostra o que já tem enquanto confirma com o servidor
     if (speciesMapAsking) return;
     speciesMapAsking = true;
     fb.ensure('speciesMapSummaries').then(async () => {
       // se o servidor demorar, espera um pouco antes de desistir (a primeira resposta pode chegar depois do limite)
-      for (let i = 0; i < 20 && !fb.speciesMapDocs().length; i++) await new Promise(r => setTimeout(r, 300));
-      const docs = fb.speciesMapDocs();
-      fb.dropSpeciesMap(); // leitura única: sem escuta aberta, sem leituras extras a cada pontuação
-      if (!docs.length) throw new Error('sem resumo');
-      const out = [];
-      docs.forEach(d => (Array.isArray(d.cells) ? d.cells : []).forEach(c => {
-        for (let i = 0, n = Math.max(0, Number(c.c) || 0); i < n; i++) out.push({ speciesId: c.s || '', speciesName: c.n || '', mun: c.m || 0, place: c.p || '' });
-      }));
-      speciesMapPseudo = out; speciesMapAt = Date.now();
+      for (let i = 0; i < 20 && !fb.speciesMapDocs().length && currentTabName() === 'species'; i++) await new Promise(r => setTimeout(r, 300));
+      if (currentTabName() !== 'species') return; // saiu da aba: a escuta já foi fechada, nada a fazer
+      if (!buildSpeciesMapPseudo()) throw new Error('sem resumo');
       if (currentTabName() === 'species') renderSpecies();
     }).catch(() => { fb.dropSpeciesMap(); speciesMapPseudo = null; viaPosts(); })
       .finally(() => { speciesMapAsking = false; });
@@ -9569,6 +9577,10 @@ startupDone = true;
     }
     if (changed.length === 1 && changed[0] === 'rankSummaries') {
       if (store.get('ajing-member-tab', true) === 'ranking' && rankView === 'current') renderRanking();
+      return;
+    }
+    if (changed.length === 1 && changed[0] === 'speciesMapSummaries') {
+      if (currentTabName() === 'species' && !fb.postsLoaded() && buildSpeciesMapPseudo()) renderSpecies();
       return;
     }
     if (changed.every(name => name === 'contactMessages' || name === 'contactUnread')) {
