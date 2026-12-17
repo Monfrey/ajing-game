@@ -9,7 +9,10 @@ const db = getFirestore();
 const REGION = 'southamerica-east1';
 const META = db.collection('config').doc('feedScoreMeta');
 const RANK_META = db.collection('config').doc('rankScoreMeta');
-const SCORE_FIELDS = ['user', 'speciesId', 'speciesName', 'points', 'pointsOverride', 'captureDate', 'created', 'status'];
+// mun e place entram porque o mapa de espécies (speciesMapSummaries) depende do local da captura
+const SCORE_FIELDS = ['user', 'speciesId', 'speciesName', 'points', 'pointsOverride', 'captureDate', 'created', 'status', 'mun', 'place'];
+const MAP_COLLECTION = 'speciesMapSummaries';
+const MAP_MAX_CELLS = 600;
 
 const docKey = username => encodeURIComponent(String(username || '').trim());
 const timestampMs = value => value && typeof value.toMillis === 'function' ? value.toMillis() : Number(value) || 0;
@@ -96,6 +99,24 @@ const currentRankPeriod = async (now = Date.now()) => {
   return { start, end: Number.MAX_SAFE_INTEGER, key: `continuous:${start}`, continuous: true };
 };
 
+// Contagem de capturas por município (ou texto do local, nas publicações antigas) e espécie, por usuário.
+// Entram todas as publicações com espécie, como no mapa antigo (a recusa vale só para a pontuação).
+function buildMapCells(posts) {
+  const byUser = new Map();
+  posts.forEach(post => {
+    if (typeof post.user !== 'string' || !post.user.trim()) return;
+    if (!post.speciesId && !post.speciesName) return;
+    const m = Number(post.mun) || 0, p = m ? '' : String(post.place || '').slice(0, 80);
+    const s = String(post.speciesId || '').slice(0, 80), n = String(post.speciesName || '').slice(0, 80);
+    const cells = byUser.get(post.user) || new Map(), key = `${m}|${p}|${s}|${n}`;
+    const cell = cells.get(key) || { m, p, s, n, c: 0 };
+    cell.c++; cells.set(key, cell); byUser.set(post.user, cells);
+  });
+  const out = new Map();
+  byUser.forEach((cells, user) => out.set(user, [...cells.values()].sort((a, b) => b.c - a.c).slice(0, MAP_MAX_CELLS)));
+  return out;
+}
+
 async function recomputeRows(rows, pointMap, rankPeriod) {
   const posts = rows.map(row => ({ id: row.id, ...row.data }));
   const groups = new Map();
@@ -125,7 +146,25 @@ async function recomputeRows(rows, pointMap, rankPeriod) {
     }
     summary.set(post.user, item);
   });
-  return { summary: [...summary.values()], posts: posts.length };
+  return { summary: [...summary.values()], posts: posts.length, mapCells: buildMapCells(posts) };
+}
+
+// Resumo do mapa de espécies: um documento por usuário em speciesMapSummaries (lido pela aba Espécies sem baixar as publicações)
+async function writeMapSummaries(mapCells) {
+  const expected = new Set([...mapCells.keys()].map(docKey));
+  const existing = await db.collection(MAP_COLLECTION).get();
+  for (const part of chunks(existing.docs.filter(doc => !expected.has(doc.id)), 400)) {
+    const batch = db.batch();
+    part.forEach(doc => batch.delete(doc.ref));
+    await batch.commit();
+  }
+  for (const part of chunks([...mapCells.entries()])) {
+    const batch = db.batch();
+    part.forEach(([user, cells]) => batch.set(db.collection(MAP_COLLECTION).doc(docKey(user)), { user, cells, updatedAt: FieldValue.serverTimestamp(), version: 1 }));
+    await batch.commit();
+  }
+  // o site só usa o resumo do mapa depois deste marcador; sem ele, a aba Espécies carrega as publicações como antes
+  await RANK_META.set({ mapVersion: 1 }, { merge: true });
 }
 
 async function writeRebuild(rows, pointMap, rankPeriod, { publishReady = false } = {}) {
@@ -150,6 +189,7 @@ async function writeRebuild(rows, pointMap, rankPeriod, { publishReady = false }
     }));
     await batch.commit();
   }
+  try { await writeMapSummaries(result.mapCells); } catch (error) { logger.warn('Resumos do mapa de espécies não gravados', error); }
   for (const part of chunks(result.summary)) {
     const batch = db.batch();
     part.forEach(item => {
@@ -204,6 +244,12 @@ async function recomputeUser(username) {
       rankRef.set({ ...rankRow, updatedAt: FieldValue.serverTimestamp(), version: 1 })
     ]);
   } else await Promise.all([ref.delete(), rankRef.delete()]);
+  // o mapa nunca pode atrapalhar a pontuação: falha aqui é só registrada
+  try {
+    const mapRef = db.collection(MAP_COLLECTION).doc(docKey(username)), cells = result.mapCells.get(username);
+    if (cells && cells.length) await mapRef.set({ user: username, cells, updatedAt: FieldValue.serverTimestamp(), version: 1 });
+    else await mapRef.delete();
+  } catch (error) { logger.warn('Resumo do mapa de espécies não gravado', error); }
 }
 
 async function enqueue(username) {
