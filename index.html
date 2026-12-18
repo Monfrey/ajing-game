@@ -3085,6 +3085,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
         <p id="signupMailNote" style="white-space:pre-line" hidden></p>
         <p id="signupDefaultNote">A administração vai analisar o seu cadastro. Depois da aprovação, é só entrar com o e-mail e a senha que você informou. Se tentar entrar antes, o site mostra que o cadastro ainda está em análise.</p>
         <button class="btn btn-primary" id="signupContinue" type="button">OK</button>
+        <button class="link-btn" id="signupClose" type="button" hidden>Fechar</button>
       </section>
     </div>
   </div>
@@ -3747,6 +3748,7 @@ const mailTools = () => mailScript || (mailScript = new Promise((resolve, reject
   document.head.appendChild(el);
 }));
 const loadMailTemplates = async () => { const s = await getDoc(fsDoc(fdb, 'emailTemplates', 'all')); return s.exists() ? s.data() : null; };
+let signupPay = null; // botão de pagamento da janela final do cadastro (definido pelo administrador)
 const buildMail = async (kind, name) => (await mailTools()).build(await loadMailTemplates(), kind, name);
 const fb = {
   openMailEditor: async host => (await mailTools()).editor(host, { load: loadMailTemplates, save: data => setDoc(fsDoc(fdb, 'emailTemplates', 'all'), data) }),
@@ -3948,14 +3950,17 @@ const fb = {
     } catch (e) { if (e && e.code === 'permission-denied') throw { code: 'signup/denied' }; throw e; }
     C.memberApplications = { ...C.memberApplications, [uid]: app };
     // o e-mail nunca impede o cadastro
+    signupPay = null;
     try {
       const saved = await loadMailTemplates(), tools = await mailTools();
+      signupPay = tools.payButton ? tools.payButton(saved) : null;
       await setDoc(fsDoc(fdb, 'mail', `cadastro_${uid}`), { to: app.email, message: tools.build(saved, 'cadastro', app.fullName) });
       return tools.screenText(saved, app.fullName);
     }
     catch (error) { console.warn('E-mail de cadastro não enviado', error && (error.code || error.message)); }
     return '';
   },
+  signupPayButton: () => signupPay,
   memberApplication: async uid => { const s = await getDoc(fsDoc(fdb, 'memberApplications', uid)); return s.exists() ? s.data() : null; },
   approveMemberApplication: async (uid, application) => {
     const { username, email, fullName, city, state, cpf, phone, sex, maritalStatus, fishingFrequency, modalities, adultDeclarationAcceptedAt } = application;
@@ -4545,6 +4550,12 @@ startupDone = true;
   /* ===== Login ===== */
   const modal = $('loginModal'), loginForm = $('loginForm'), loginError = $('loginError'), signupForm = $('signupForm'), signupSuccess = $('signupSuccess');
   let lastFocus = null, showingSignupSuccess = false;
+  // Janela final do cadastro: com link de pagamento definido no painel, o botão "OK" vira o botão de pagamento
+  const applySignupPay = pay => {
+    const b = $('signupContinue'), c = $('signupClose');
+    if (pay && pay.url) { b.textContent = pay.label || 'Pagar agora'; b.dataset.pay = pay.url; c.hidden = false; }
+    else { b.textContent = 'OK'; delete b.dataset.pay; c.hidden = true; }
+  };
   const setSignupSuccess = visible => {
     showingSignupSuccess = visible; signupSuccess.hidden = !visible;
     loginForm.hidden = visible; signupForm.hidden = true;
@@ -4698,14 +4709,15 @@ startupDone = true;
       if (getUsers().some(u => norm(u.username) === norm(name))) { err.textContent = 'Esse nome já está em uso. Escolha outro.'; $('signupName').focus(); return; }
       uid = await fb.registerAccount(email, pass);
       const screenMessage = await fb.submitMemberApplication(uid, { username: name, fullName, city, state, cpf, phone, email, sex, maritalStatus, fishingFrequency, modalities, termsAcceptedAt: signupAcceptedAt, adultDeclarationAcceptedAt: signupAcceptedAt });
-      await fb.signOut(); signupForm.reset(); $('signupMailNote').textContent = screenMessage; $('signupMailNote').hidden = !screenMessage; $('signupDefaultNote').hidden = !!screenMessage; setSignupSuccess(true);
+      await fb.signOut(); signupForm.reset(); $('signupMailNote').textContent = screenMessage; $('signupMailNote').hidden = !screenMessage; $('signupDefaultNote').hidden = !!screenMessage; applySignupPay(fb.signupPayButton()); setSignupSuccess(true);
     } catch (signupErr) {
       // CPF repetido: apaga o login recém-criado para que o e-mail possa ser usado de novo no cadastro correto
       if (uid) { try { if (signupErr && (signupErr.code === 'cpf/duplicate' || signupErr.code === 'signup/denied')) await fb.discardAccount(); else await fb.signOut(); } catch (_) { try { await fb.signOut(); } catch (__) {} } }
       err.textContent = fb.errMsg(signupErr);
     } finally { btn.disabled = false; }
   });
-  $('signupContinue').addEventListener('click', () => { setSignupSuccess(false); closeLogin(); });
+  $('signupContinue').addEventListener('click', () => { const url = $('signupContinue').dataset.pay; if (url) window.open(url, '_blank', 'noopener,noreferrer'); setSignupSuccess(false); closeLogin(); });
+  $('signupClose').addEventListener('click', () => { setSignupSuccess(false); closeLogin(); });
   $('forgotPass').addEventListener('click', async () => {
     const email = $('loginUser').value.trim().toLowerCase();
     loginError.textContent = ''; $('loginInfo').textContent = '';
