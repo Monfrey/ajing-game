@@ -4923,9 +4923,10 @@ startupDone = true;
   const OLD_PHOTO_REASON = `Aceitamos fotos de até ${PHOTO_MAX_DAYS} dias. A foto será postada, mas não pontuará.`;
   const SCREENSHOT_REASON = 'Esta imagem parece ser um print, e não uma foto da câmera. A foto será postada, mas não pontuará.';
   const DATE_MISMATCH_REASON = 'A data dos metadados não corresponde à data da captura informada. A foto será postada, mas não pontuará.';
-  // Foto repetida / mesmo peixe em sequência: mesmo membro, mesma espécie, fotos tiradas com até 30 s de diferença (pela hora dos metadados),
-  // ou a mesma foto reenviada (mesma hora, até 2 s) mesmo com outra espécie. Compara só com publicações não recusadas.
-  const SEQ_WINDOW_MS = 30000, SAME_PHOTO_MS = 2000;
+  // Foto repetida: mesmo membro e hora dos metadados exatamente igual, em qualquer espécie => a publicação NÃO é liberada.
+  // Mesmo peixe em sequência: mesmo membro, mesma espécie, fotos tiradas com até 30 s de diferença => publica, mas vai para a validação do administrador.
+  // Compara só com publicações não recusadas.
+  const SEQ_WINDOW_MS = 30000, SAME_PHOTO_MS = 0;
   const similarCatchOf = (list, speciesId, t, excludeId) => {
     let best = null;
     (list || []).forEach(o => {
@@ -4935,6 +4936,7 @@ startupDone = true;
     });
     return best;
   };
+  const duplicateReason = t => `Esta foto já foi publicada por você (foto tirada às ${clockOf(t)}, com a mesma hora e os mesmos metadados de outra publicação). Cada foto só pode ser publicada uma vez: escolha outra foto.`;
   const clockOf = ts => { const d = new Date(ts), z = n => String(n).padStart(2, '0'); return `${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
   const similarReason = (m, willBePending) => `${m.samePhoto ? 'Esta foto parece ser a mesma de outra publicação sua' : 'Esta foto parece ser do mesmo peixe de outra publicação sua'} (foto tirada às ${clockOf(m.captureTime)}). Ela foi publicada, mas ${willBePending ? 'não pontua automaticamente: aguarda a validação de um administrador.' : 'não pontuará.'}`;
   const auditEligible = a => !!(a && !a.dateUnverified && a.imageTime > 0 && !a.oldImageDate && !a.possibleScreenshot);
@@ -5901,9 +5903,12 @@ startupDone = true;
           delete updated.reviewed; delete updated.reviewer;
         }
         // foto nova repetida ou do mesmo peixe de outra publicação: se estava aprovada, deixa de pontuar (as regras permitem só 'sem pontuar' nesta edição)
-        if (photoChanged && !speciesChanged && !autoRejectedReason && original.status === 'approved') {
+        if (photoChanged) {
           const shotAt = captureTimeOf(job.audit);
-          try { if (shotAt) similarEdit = similarCatchOf(await fb.similarCatches(currentUser(), shotAt), updated.speciesId, shotAt, original.id); } catch (_) { similarEdit = null; }
+          let nearby = []; try { if (shotAt) nearby = await fb.similarCatches(currentUser(), shotAt); } catch (_) { nearby = []; }
+          const exact = shotAt ? similarCatchOf(nearby, '', shotAt, original.id) : null;
+          if (exact && exact.samePhoto) throw { code: 'dup-photo', at: exact.captureTime };
+          if (!speciesChanged && !autoRejectedReason && original.status === 'approved' && shotAt) similarEdit = similarCatchOf(nearby, updated.speciesId, shotAt, original.id);
           if (similarEdit) { updated.status = 'unscored'; delete updated.pointsOverride; delete updated.reviewed; delete updated.reviewer; }
         }
         if (photoChanged) await postsDB.putWithAudit(updated, job.audit, media);
@@ -5914,7 +5919,10 @@ startupDone = true;
         const eligible = !noScore && !autoRejectedReason && auditEligible(job.audit), now = Date.now();
         // foto repetida ou mesmo peixe em sequência: publica, mas vai para a validação de um administrador (nunca aprova sozinha)
         const shotAt = captureTimeOf(job.audit);
-        try { if (eligible && shotAt) similar = similarCatchOf(await fb.similarCatches(currentUser(), shotAt), sp.id, shotAt, ''); } catch (_) { similar = null; }
+        let nearby = []; try { if (shotAt) nearby = await fb.similarCatches(currentUser(), shotAt); } catch (_) { nearby = []; }
+        const exact = shotAt ? similarCatchOf(nearby, '', shotAt, '') : null;
+        if (exact && exact.samePhoto) throw { code: 'dup-photo', at: exact.captureTime };
+        if (eligible && shotAt) similar = similarCatchOf(nearby, sp.id, shotAt, '');
         const autoOk = eligible && !similar;
         autoApproved = autoOk;
         const base = { id: uid(), user: currentUser(), speciesId: sp.id, speciesName: sp.name, points: sp.points, place, ...(munCode ? { mun: munCode } : {}), captureDate: shotDate, ...(captureTimeOf(job.audit) ? { captureTime: captureTimeOf(job.audit) } : {}), ...(job.size ? { size: job.size } : {}), caption: job.caption, photoV: 1, created: now };
@@ -5942,9 +5950,9 @@ startupDone = true;
           ? `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>${esc(autoRejectedReason)}</small></div>`
           : noScore ? `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>Publicada sem pontuar: não entra no ranking nem na carta.</small></div>`
           : `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>${editedId ? 'Alterações salvas.' : autoApproved ? 'Foto dentro do prazo: a pontuação foi aprovada automaticamente.' : 'A pontuação será adicionada após a validação de um administrador.'}</small></div>`);
-    } catch(_) {
+    } catch(err) {
       topProgress.fail();
-      const msg = `Não foi possível ${job.editId ? 'salvar as alterações' : 'publicar'}. Verifique a conexão e tente de novo; se persistir, use uma foto menor.`;
+      const msg = err && err.code === 'dup-photo' ? duplicateReason(err.at) : `Não foi possível ${job.editId ? 'salvar as alterações' : 'publicar'}. Verifique a conexão e tente de novo; se persistir, use uma foto menor.`;
       // reabre a janela com tudo preenchido (se a pessoa não estiver fazendo outra publicação)
       if (!postModal.classList.contains('open')) { editingPostId = job.editId; showPostModal(); postError.textContent = msg; }
       else showToast(`<div><b>Falha no envio</b><small>${esc(msg)}</small></div>`);
