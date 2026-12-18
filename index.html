@@ -3960,8 +3960,8 @@ const fb = {
   },
   // Publicações do mesmo membro com a foto tirada a até 30 s da hora informada. A consulta usa só o campo captureTime (índice automático, sem criar índice
   // composto) e o filtro por membro é feito aqui; na prática lê 0 ou poucos documentos, só os de fotos tiradas no mesmo instante.
-  similarCatches: async (user, t) => {
-    const snap = await getDocs(query(fsCol(fdb, 'posts'), where('captureTime', '>=', t - SEQ_WINDOW_MS), where('captureTime', '<=', t + SEQ_WINDOW_MS)));
+  similarCatches: async (user, t) => { // janela de 30 s (mesmo valor de SEQ_WINDOW_MS, que fica em outro escopo)
+    const snap = await getDocs(query(fsCol(fdb, 'posts'), where('captureTime', '>=', t - 30000), where('captureTime', '<=', t + 30000)));
     return snap.docs.map(d => { const x = d.data(); return { id: d.id, user: x.user, speciesId: x.speciesId, captureTime: x.captureTime, status: x.status }; }).filter(x => x.user === user);
   },
   discardAccount: async () => { const u = fbAuth.currentUser; if (u) await u.delete(); },
