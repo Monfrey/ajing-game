@@ -5146,13 +5146,13 @@ startupDone = true;
   pcropStage.addEventListener('pointerdown', e => {
     if (!pcrop) return; e.preventDefault(); pcropStage.setPointerCapture(e.pointerId);
     pcrop.pointers.set(e.pointerId, pcPoint(e)); pcropModal.classList.add('is-moving');
-    if (pcrop.pointers.size === 2) { const [a, b] = [...crop.pointers.values()]; pcrop.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: pcrop.scale / pcrop.minScale }; }
+    if (pcrop.pointers.size === 2) { const [a, b] = [...pcrop.pointers.values()]; pcrop.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: pcrop.scale / pcrop.minScale }; }
   });
   pcropStage.addEventListener('pointermove', e => {
     if (!pcrop || !pcrop.pointers.has(e.pointerId)) return;
     const prev = pcrop.pointers.get(e.pointerId), cur = pcPoint(e); pcrop.pointers.set(e.pointerId, cur);
     if (pcrop.pointers.size >= 2 && pcrop.pinch) {
-      const [a, b] = [...crop.pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      const [a, b] = [...pcrop.pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       pcZoomTo(pcrop.pinch.z * (d / (pcrop.pinch.d || d)), (a.x + b.x) / 2, (a.y + b.y) / 2);
     } else { pcrop.x += cur.x - prev.x; pcrop.y += cur.y - prev.y; pcClamp(); pcPaint(); }
   });
