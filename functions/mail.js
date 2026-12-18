@@ -6,14 +6,14 @@ const { defineSecret } = require('firebase-functions/params');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const logger = require('firebase-functions/logger');
 
-const GMAIL_APP_PASSWORD = defineSecret('GMAIL_APP_PASSWORD');
-const SENDER = 'cadastro.ajing.game.br@gmail.com';
+const HOSTINGER_MAIL_PASSWORD = defineSecret('HOSTINGER_MAIL_PASSWORD');
+const SENDER = 'contato@ajinggame.com.br';
 const FROM = `Ajing Game <${SENDER}>`;
 
 exports.sendQueuedMail = onDocumentCreated({
   document: 'mail/{mailId}',
   region: 'southamerica-east1',
-  secrets: [GMAIL_APP_PASSWORD],
+  secrets: [HOSTINGER_MAIL_PASSWORD],
   memory: '256MiB',
   timeoutSeconds: 60,
   maxInstances: 3
@@ -45,8 +45,8 @@ exports.sendQueuedMail = onDocumentCreated({
     // Carregado só aqui, para não pesar na inicialização das outras functions.
     const nodemailer = require('nodemailer');
     const transport = nodemailer.createTransport({
-      host: 'smtp.gmail.com', port: 465, secure: true,
-      auth: { user: SENDER, pass: GMAIL_APP_PASSWORD.value() }
+      host: 'smtp.hostinger.com', port: 465, secure: true,
+      auth: { user: SENDER, pass: HOSTINGER_MAIL_PASSWORD.value() }
     });
     const info = await transport.sendMail({ from: FROM, to, subject, text });
     await ref.update({ delivery: { state: 'SUCCESS', messageId: info.messageId || '', accepted: info.accepted || [], endTime: FieldValue.serverTimestamp() } });
