@@ -3958,10 +3958,11 @@ const fb = {
     }
     return result;
   },
-  // Publicações do mesmo membro com a foto tirada a até 30 s da hora informada (consulta curta: costuma ler 0 ou 1 documento; exige o índice user + captureTime)
+  // Publicações do mesmo membro com a foto tirada a até 30 s da hora informada. A consulta usa só o campo captureTime (índice automático, sem criar índice
+  // composto) e o filtro por membro é feito aqui; na prática lê 0 ou poucos documentos, só os de fotos tiradas no mesmo instante.
   similarCatches: async (user, t) => {
-    const snap = await getDocs(query(fsCol(fdb, 'posts'), where('user', '==', user), where('captureTime', '>=', t - SEQ_WINDOW_MS), where('captureTime', '<=', t + SEQ_WINDOW_MS)));
-    return snap.docs.map(d => { const x = d.data(); return { id: d.id, speciesId: x.speciesId, captureTime: x.captureTime, status: x.status }; });
+    const snap = await getDocs(query(fsCol(fdb, 'posts'), where('captureTime', '>=', t - SEQ_WINDOW_MS), where('captureTime', '<=', t + SEQ_WINDOW_MS)));
+    return snap.docs.map(d => { const x = d.data(); return { id: d.id, user: x.user, speciesId: x.speciesId, captureTime: x.captureTime, status: x.status }; }).filter(x => x.user === user);
   },
   discardAccount: async () => { const u = fbAuth.currentUser; if (u) await u.delete(); },
   submitMemberApplication: async (uid, data) => {
@@ -5905,7 +5906,7 @@ startupDone = true;
         // foto nova repetida ou do mesmo peixe de outra publicação: se estava aprovada, deixa de pontuar (as regras permitem só 'sem pontuar' nesta edição)
         if (photoChanged) {
           const shotAt = captureTimeOf(job.audit);
-          let nearby = []; try { if (shotAt) nearby = await fb.similarCatches(currentUser(), shotAt); } catch (_) { nearby = []; }
+          let nearby = []; try { if (shotAt) nearby = await fb.similarCatches(currentUser(), shotAt); } catch (e) { nearby = []; console.warn('Verificação de foto repetida indisponível', e && (e.code || e.message)); }
           const exact = shotAt ? similarCatchOf(nearby, '', shotAt, original.id) : null;
           if (exact && exact.samePhoto) throw { code: 'dup-photo', at: exact.captureTime };
           if (!speciesChanged && !autoRejectedReason && original.status === 'approved' && shotAt) similarEdit = similarCatchOf(nearby, updated.speciesId, shotAt, original.id);
@@ -5919,7 +5920,7 @@ startupDone = true;
         const eligible = !noScore && !autoRejectedReason && auditEligible(job.audit), now = Date.now();
         // foto repetida ou mesmo peixe em sequência: publica, mas vai para a validação de um administrador (nunca aprova sozinha)
         const shotAt = captureTimeOf(job.audit);
-        let nearby = []; try { if (shotAt) nearby = await fb.similarCatches(currentUser(), shotAt); } catch (_) { nearby = []; }
+        let nearby = []; try { if (shotAt) nearby = await fb.similarCatches(currentUser(), shotAt); } catch (e) { nearby = []; console.warn('Verificação de foto repetida indisponível', e && (e.code || e.message)); }
         const exact = shotAt ? similarCatchOf(nearby, '', shotAt, '') : null;
         if (exact && exact.samePhoto) throw { code: 'dup-photo', at: exact.captureTime };
         if (eligible && shotAt) similar = similarCatchOf(nearby, sp.id, shotAt, '');
