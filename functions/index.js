@@ -1,5 +1,6 @@
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getAuth } = require('firebase-admin/auth');
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const logger = require('firebase-functions/logger');
@@ -366,6 +367,30 @@ exports.rebuildRankScoresOnConfigChange = onDocumentWritten({ document: 'config/
   const period = await currentRankPeriod();
   await RANK_META.set({ ready: false, building: true, periodKey: period.key, periodStart: period.start, periodEnd: period.end, continuous: period.continuous, startedAt: FieldValue.serverTimestamp() }, { merge: true });
   await rebuildAllSafely(period);
+});
+
+// Apaga o login (Firebase Authentication) de quem foi excluído pelo administrador, para o e-mail poder ser usado em um novo cadastro.
+// Só administradores ativos chamam; nunca apaga o próprio administrador que chamou nem outro administrador.
+exports.deleteAuthLogin = onCall({ region: REGION }, async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Entre como administrador.');
+  const caller = await db.collection('users').doc(request.auth.uid).get();
+  if (!caller.exists || caller.data().role !== 'admin' || caller.data().active === false) {
+    throw new HttpsError('permission-denied', 'Somente administradores podem apagar logins.');
+  }
+  const uid = request.data && request.data.uid;
+  if (typeof uid !== 'string' || !uid || uid.length > 128) throw new HttpsError('invalid-argument', 'Informe o usuário.');
+  if (uid === request.auth.uid) throw new HttpsError('failed-precondition', 'Você não pode apagar o seu próprio login.');
+  const target = await db.collection('users').doc(uid).get();
+  if (target.exists && target.data().role === 'admin') throw new HttpsError('failed-precondition', 'Não é possível apagar o login de um administrador.');
+  try {
+    await getAuth().deleteUser(uid);
+    logger.info('Login apagado pelo administrador', { by: request.auth.uid, uid });
+    return { deleted: true };
+  } catch (error) {
+    if (error && error.code === 'auth/user-not-found') return { deleted: false }; // já não existia
+    logger.error('Falha ao apagar login', error);
+    throw new HttpsError('internal', 'Não foi possível apagar o login.');
+  }
 });
 
 exports.sendQueuedMail = require('./mail').sendQueuedMail;
