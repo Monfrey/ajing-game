@@ -1516,6 +1516,55 @@ svg.gold-fish .gf-eye{fill:#5a3b00;stroke:none}
 }
 /* Administração › Usuários: lista sem limite de altura (cresce com a página, sem barra de rolagem própria) */
 .admin-list.user-list{max-height:none;overflow:visible}
+.user-list .grow small{display:block;color:var(--muted);font-size:.78rem;overflow:hidden;text-overflow:ellipsis}
+.user-tools{margin-top:14px}
+.user-tools .feed-search input::placeholder{color:var(--muted)}
+.user-tags,.user-actions{display:flex;align-items:center;gap:10px;flex:none}
+.ua-label,.user-more{display:none}
+#userForm{scroll-margin-top:16px}
+@media (max-width:760px){
+  /* Celular: linha compacta; o botão Ações abre os comandos com legenda e área de toque grande */
+  .user-tools{margin-top:8px}
+  .user-tools .feed-search{width:100%}
+  #userAdminList li{gap:8px;padding:10px 4px;row-gap:0}
+  #userAdminList li>.grow{flex:1 1 0}
+  #userAdminList .grow b,#userAdminList .grow small{white-space:normal;overflow-wrap:anywhere}
+  .user-tags{flex-direction:column;align-items:flex-end;gap:4px}
+  #userAdminList .role-badge:is(.admin,.moderator){display:inline-block}
+  .user-more{display:inline-flex;align-items:center;gap:4px;flex:none;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:transparent;color:var(--ink);font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
+  .user-more svg{width:14px;height:14px;transition:transform .15s}
+  .user-more[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+  .user-more[aria-expanded="true"] svg{transform:rotate(180deg)}
+  #userAdminList .user-actions{display:none;flex:1 1 100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px 0 4px}
+  #userAdminList li.open .user-actions{display:grid}
+  #userAdminList .user-actions .post-del{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:auto;height:auto;min-height:58px;padding:6px 4px;background:var(--surface-2);color:var(--ink)}
+  #userAdminList .user-actions .post-del svg{width:18px;height:18px}
+  #userAdminList .user-actions .crown-active{background:color-mix(in srgb,#f7c81e 28%,transparent)}
+  #userAdminList .user-actions .ua-delete{color:var(--danger)}
+  .ua-label{display:block;font-size:.75rem;font-weight:600;line-height:1.2;text-align:center}
+  /* O aviso do resultado acompanha a rolagem, para ser visto também no meio da lista */
+  #userSaved:not(:empty){position:sticky;top:calc(64px + env(safe-area-inset-top,0px));z-index:5;margin:8px 0;padding:10px 12px;border-left:3px solid var(--accent);background:var(--surface-2);color:var(--ink)}
+}
+/* Administração › Solicitações › Novos membros: nome em destaque e dados em colunas com rótulo */
+.admin-list.ma-list{max-height:none;overflow:visible}
+.ma-list li.ma-row{flex-wrap:nowrap;align-items:center;gap:24px;padding:18px 10px}
+.ma-main{flex:1;min-width:0}
+.ma-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:10px}
+.ma-head b{font-size:1.02rem;font-weight:700;overflow-wrap:anywhere}
+.ma-head span{color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}
+.ma-data{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.7fr);gap:10px 20px;margin:0}
+.ma-data div{min-width:0}
+.ma-data dt{color:var(--muted);font-size:.72rem;font-weight:600;line-height:1.4}
+.ma-data dd{margin:0;font-size:.88rem;line-height:1.4;overflow-wrap:anywhere}
+.ma-actions{display:flex;flex-direction:column;gap:8px;flex:none;width:176px}
+.ma-actions .btn{width:100%;justify-content:center;white-space:normal}
+@media (max-width:1000px){.ma-data{grid-template-columns:repeat(2,minmax(0,1fr))}.ma-data .ma-wide{grid-column:1/-1}.ma-data .ma-mail{order:-1}.ma-data .ma-late{order:1}}
+@media (max-width:760px){
+  .ma-list li.ma-row{flex-direction:column;align-items:stretch;gap:14px;padding:16px 4px}
+  .ma-data{gap:8px 14px}
+  .ma-actions{flex-direction:row;width:100%}
+  .ma-actions .btn{flex:1 1 0;min-width:0;min-height:44px}
+}
 .media-loading{background:var(--surface-2);animation:media-pulse 1.4s ease-in-out infinite}
 @keyframes media-pulse{50%{opacity:.55}}
 @media(prefers-reduced-motion:reduce){.media-loading{animation:none}}
@@ -2669,9 +2718,9 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               <section data-req-panel="members" hidden>
                 <h4 class="req-title">Solicitações de novos membros</h4>
                 <p class="box-desc">Aprove somente pessoas que poderão acessar a área de membros. A conta será liberada após a aprovação.</p>
-                <ul class="admin-list req-list req-queue" id="memberApplicationList"></ul>
+                <ul class="admin-list req-list req-queue ma-list" id="memberApplicationList"></ul>
                 <h4 class="req-title">Acessos recusados</h4>
-                <ul class="admin-list req-list" id="memberApplicationHistory"></ul>
+                <ul class="admin-list req-list ma-list" id="memberApplicationHistory"></ul>
               </section>
             </div>
             <div class="admin-box" data-admin-panel="award" hidden>
@@ -2732,7 +2781,6 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               </form>
             </div>
             <div class="admin-box" data-admin-panel="users" hidden>
-              <div class="box-head"><p class="box-desc">Contas com acesso à área de membros. Cada conta entra com e-mail e senha. Contas desativadas não conseguem entrar, mas as publicações continuam no site. Para trocar a senha de alguém, envie o link de redefinição pelo ícone de chave.</p><button class="btn btn-primary" id="userNew" type="button">Novo usuário</button></div>
               <form class="user-form" id="userForm" hidden novalidate>
                 <h5 id="userFormTitle">Novo usuário</h5>
                 <div class="uf-grid">
@@ -2753,6 +2801,7 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
                 <div class="form-actions"><button class="btn btn-primary" id="userSave" type="submit">Criar usuário</button><button class="btn btn-ghost" id="userCancel" type="button">Cancelar</button></div>
               </form>
               <p class="saved" id="userSaved" aria-live="polite"></p>
+              <div class="hist-tools user-tools"><label class="feed-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input id="userSearch" type="search" placeholder="Buscar por nome ou usuário" aria-label="Buscar usuário por nome completo ou nome de usuário" autocomplete="off"></label><span class="hist-count" id="userSearchCount" aria-live="polite"></span></div>
               <ul class="admin-list user-list" id="userAdminList"></ul>
             </div>
         </section>
@@ -7114,7 +7163,19 @@ startupDone = true;
     const spShown = filterAdminSpecies(sp);
     $('spCount').textContent = spShown.length === sp.length ? `${sp.length} ${sp.length === 1 ? 'espécie' : 'espécies'}` : `${spShown.length} de ${sp.length} espécies`;
     $('speciesAdminList').innerHTML = spShown.length ? spShown.map(s => `<li><span class="grow">${esc(s.name)} ${s.sci ? `<i>${esc(s.sci)}</i>` : ''} ${habitatOk(s.habitat) ? habitatChip(s.habitat) : '<span class="hab-chip hab-missing" title="Edite a espécie para informar o habitat">Sem habitat</span>'}</span><label class="pts-inline"><input type="number" min="1" max="1000" step="1" value="${s.points}" data-points="${esc(s.id)}" aria-label="Pontuação de ${esc(s.name)}"><span>pts</span></label><button class="btn btn-ghost species-edit-btn" type="button" data-edit-species="${esc(s.id)}">Editar</button><button class="post-del" type="button" data-del-species="${esc(s.id)}" aria-label="Remover ${esc(s.name)}" title="Remover">${delIcon}</button></li>`).join('') : `<li class="empty-row">${sp.length ? 'Nenhuma espécie encontrada com esse filtro.' : 'Nenhuma espécie cadastrada. Adicione uma acima ou importe uma planilha.'}</li>`;
-    const me = currentUser();
+    renderUserAdminList();
+    renderLevelsAdminForm();
+  };
+  // Lista de usuários: mostra o nome completo do perfil (já carregado ao abrir a Administração, sem leitura extra).
+  // Sem perfil ou sem nome completo, mostra o nome de usuário. A busca filtra só o que já está na memória.
+  let openUserRow = ''; // no celular, a linha com os comandos abertos
+  const renderUserAdminList = () => {
+    if (!isAdmin()) return;
+    const me = currentUser(), query = normalizeFeedSearch($('userSearch').value);
+    const personName = u => String(readProfileOf(u.username).name || '').trim() || u.username;
+    const all = getUsers().slice().sort((a, b) => personName(a).localeCompare(personName(b), 'pt-BR', { sensitivity: 'base' }));
+    const shown = query ? all.filter(u => [personName(u), u.username, displayName(u.username)].some(value => normalizeFeedSearch(value).includes(query))) : all;
+    $('userSearchCount').textContent = query ? `${shown.length} de ${all.length} usuários` : '';
     const ui = {
       edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
       off: '<path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/>',
@@ -7123,13 +7184,16 @@ startupDone = true;
       crown: '<path d="m3 7 5 4 4-7 4 7 5-4-2 13H5L3 7z"/><path d="M6 16h12"/>',
       key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M17 6l3 3M14 9l2 2"/>'
     };
-    const ub = (act, u, label, path, cls) => `<button class="post-del ${cls || ''}" type="button" data-user-act="${act}" data-user="${esc(u)}" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg></button>`;
-    $('userAdminList').innerHTML = getUsers().map(u => { const self = u.username === me, off = u.active === false;
+    const ub = (act, u, label, path, short, cls) => `<button class="post-del ua-${act} ${cls || ''}" type="button" data-user-act="${act}" data-user="${esc(u)}" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg><span class="ua-label" aria-hidden="true">${short}</span></button>`;
+    $('userAdminList').innerHTML = shown.length ? shown.map(u => { const self = u.username === me, off = u.active === false;
       const hookCount = Math.max(0, Number(u.goldHooks) || 0);
       const roleLabel = u.role === 'admin' ? 'Administrador' : u.role === 'moderator' ? 'Moderador' : 'Membro';
-      return `<li class="${off ? 'off' : ''}"><span class="grow"><b>${esc(u.username)}</b> <span class="muted">${self ? '(você)' : ''}</span></span>${hookCount ? `<span class="user-hook-count" title="${hooksLabel(hookCount)}">${hookCount} ${hookCount === 1 ? 'anzol' : 'anzóis'}</span>` : ''}${off ? '<span class="status-badge">Desativado</span>' : ''}<span class="role-badge ${u.role === 'admin' ? 'admin' : u.role === 'moderator' ? 'moderator' : ''}">${roleLabel}</span>${ub('crown', u.username, u.seasonChampion ? 'Remover coroa de campeão da temporada' : 'Definir como campeão da temporada', ui.crown, 'crown-btn' + (u.seasonChampion ? ' crown-active' : ''))}${ub('hook', u.username, 'Adicionar uma insígnia de anzol dourado', ui.hook, 'crown-btn')}${ub('reset', u.username, 'Enviar link de redefinição de senha para ' + u.username, ui.key)}${ub('edit', u.username, 'Editar usuário ' + u.username, ui.edit)}${self ? '' : ub('toggle', u.username, (off ? 'Reativar ' : 'Desativar ') + u.username, ui.off) + ub('delete', u.username, 'Excluir ' + u.username, ui.del)}</li>`; }).join('');
-    renderLevelsAdminForm();
+      const name = personName(u), nick = displayName(u.username);
+      const ids = [name !== u.username ? `Usuário: ${u.username}` : '', nick !== u.username && nick !== name ? `Pescador: ${nick}` : ''].filter(Boolean).join(' · ');
+      const open = openUserRow === u.username;
+      return `<li class="${off ? 'off' : ''}${open ? ' open' : ''}"><span class="grow"><b>${esc(name)}</b> <span class="muted">${self ? '(você)' : ''}</span>${ids ? `<small>${esc(ids)}</small>` : ''}</span><span class="user-tags">${hookCount ? `<span class="user-hook-count" title="${hooksLabel(hookCount)}">${hookCount} ${hookCount === 1 ? 'anzol' : 'anzóis'}</span>` : ''}${off ? '<span class="status-badge">Desativado</span>' : ''}<span class="role-badge ${u.role === 'admin' ? 'admin' : u.role === 'moderator' ? 'moderator' : ''}">${roleLabel}</span></span><button class="user-more" type="button" data-user-more="${esc(u.username)}" aria-expanded="${open}" aria-label="Ações de ${esc(name)}">Ações<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="user-actions">${ub('crown', u.username, u.seasonChampion ? 'Remover coroa de campeão da temporada' : 'Definir como campeão da temporada', ui.crown, u.seasonChampion ? 'Tirar coroa' : 'Dar coroa', 'crown-btn' + (u.seasonChampion ? ' crown-active' : ''))}${ub('hook', u.username, 'Adicionar uma insígnia de anzol dourado', ui.hook, 'Dar anzol', 'crown-btn')}${ub('reset', u.username, 'Enviar link de redefinição de senha para ' + u.username, ui.key, 'Redefinir senha')}${ub('edit', u.username, 'Editar usuário ' + u.username, ui.edit, 'Editar')}${self ? '' : ub('toggle', u.username, (off ? 'Reativar ' : 'Desativar ') + u.username, ui.off, off ? 'Reativar' : 'Desativar') + ub('delete', u.username, 'Excluir ' + u.username, ui.del, 'Excluir')}</div></li>`; }).join('') : `<li class="empty-row">${all.length ? 'Nenhum usuário encontrado com essa busca.' : 'Nenhum usuário cadastrado.'}</li>`;
   };
+  $('userSearch').addEventListener('input', renderUserAdminList);
   let editingSpeciesId = null;
   const closeSpeciesEdit = () => {
     editingSpeciesId = null; $('speciesForm').reset(); $('speciesFormTitle').textContent = 'Adicionar espécie';
@@ -7710,7 +7774,7 @@ startupDone = true;
     $('uPassHint').textContent = u ? 'Deixe em branco para manter a senha atual.' : 'Mínimo de 6 caracteres.';
     $('uEmail').value = ''; $('uEmailField').hidden = !!u; $('uPassField').hidden = !!u; $('uPass2Field').hidden = !!u;
     $('uPass').value = ''; $('uPass2').value = ''; $('userError').textContent = ''; $('userSaved').textContent = '';
-    $('userForm').hidden = false; $('userNew').hidden = true; softFocus($('uName'));
+    $('userForm').hidden = false; softFocus($('uName')); $('userForm').scrollIntoView({ block: 'start' });
     const info = $('uPrivateInfo'); info.textContent = '';
     $('uCpf').value = ''; $('uPhone').value = ''; userPrivateOrig = { cpf: '', phone: '' };
     if (u && u.uid) {
@@ -7724,8 +7788,7 @@ startupDone = true;
       });
     } else { $('uCpf').disabled = false; $('uPhone').disabled = false; }
   };
-  const closeUserForm = () => { $('userForm').hidden = true; $('userNew').hidden = false; editingUser = null; };
-  $('userNew').addEventListener('click', () => { if (isAdmin()) openUserForm(null); });
+  const closeUserForm = () => { $('userForm').hidden = true; editingUser = null; };
   $('userCancel').addEventListener('click', closeUserForm);
 
   // Renomear: leva junto perfil, publicações e sessão
@@ -7804,6 +7867,12 @@ startupDone = true;
   });
 
   $('userAdminList').addEventListener('click', async e => { if (!isAdmin()) return;
+    const more = e.target.closest('[data-user-more]');
+    if (more) {
+      openUserRow = openUserRow === more.dataset.userMore ? '' : more.dataset.userMore;
+      $('userAdminList').querySelectorAll('[data-user-more]').forEach(btn => { const on = btn.dataset.userMore === openUserRow; btn.setAttribute('aria-expanded', String(on)); btn.closest('li').classList.toggle('open', on); });
+      return;
+    }
     const b = e.target.closest('[data-user-act]'); if (!b) return;
     const users = getUsers(), u = users.find(x => x.username === b.dataset.user); if (!u) return;
     const act = b.dataset.userAct; $('userSaved').textContent = '';
@@ -9048,8 +9117,15 @@ startupDone = true;
     const reqPanel = document.querySelector('[data-admin-panel="requests"]'), adminPanel = document.querySelector('[data-panel="admin"]');
     if (membersPage.hidden || !adminPanel || adminPanel.hidden || !reqPanel || reqPanel.hidden) { requestsStale = true; return; }
     requestsStale = false;
-    $('memberApplicationList').innerHTML = memberApplications.length ? memberApplications.map(app => `<li class="review-history-row" data-member-application="${esc(app.uid)}"><span class="grow"><b>${esc(app.username || 'Novo membro')}</b><small>${esc(app.fullName || 'Nome completo não informado')} · ${esc(app.city || 'Cidade não informada')} ${app.state ? ` · ${esc(app.state)}` : ''} · CPF ${app.cpf ? esc(formatCPF(app.cpf)) : 'não informado'} · Tel. ${app.phone ? esc(formatPhone(app.phone)) : 'não informado'}</small>${anglerSummary(app) ? `<small>${esc(anglerSummary(app))}</small>` : ''}<small>${esc(app.email || '')} · Solicitação em ${fmtShort(app.created)}</small></span><button class="btn btn-primary" type="button" data-member-application-act="approve">Aprovar acesso</button><button class="btn btn-danger" type="button" data-member-application-act="reject">Recusar acesso</button></li>`).join('') : '<li class="empty-row">Nenhum novo cadastro aguardando aprovação.</li>';
-    $('memberApplicationHistory').innerHTML = rejectedMemberApplications.length ? rejectedMemberApplications.map(app => `<li class="review-history-row" data-member-application="${esc(app.uid)}"><span class="grow"><b>${esc(app.username || 'Novo membro')}</b><small>${esc(app.email || '')} · Recusado em ${fmtShort(app.reviewed)}</small></span><button class="btn btn-ghost" type="button" data-member-application-act="reopen">Reabrir solicitação</button><button class="btn btn-danger" type="button" data-member-application-act="delete">Excluir</button></li>`).join('') : '<li class="empty-row">Nenhum acesso recusado.</li>';
+    const maField = (label, value, cls) => `<div${cls ? ` class="${cls}"` : ''}><dt>${label}</dt><dd>${esc(value || 'Não informado')}</dd></div>`;
+    const maRow = (app, rejected) => {
+      const full = String(app.fullName || '').trim(), nick = app.username || 'Novo membro';
+      const mods = Array.isArray(app.modalities) ? app.modalities.map(m => MOD_OPTS[m] || m).join(', ') : '';
+      return `<li class="ma-row" data-member-application="${esc(app.uid)}"><div class="ma-main"><div class="ma-head"><b>${esc(full || nick)}</b>${full && full !== nick ? `<span>Usuário: ${esc(nick)}</span>` : ''}<span>${rejected ? `Recusado em ${fmtShort(app.reviewed)}` : `Solicitado em ${fmtShort(app.created)}`}</span></div><dl class="ma-data">${
+        maField('Cidade', [app.city, app.state].filter(Boolean).join(' - '))}${maField('Telefone', app.phone ? formatPhone(app.phone) : '')}${maField('CPF', app.cpf ? formatCPF(app.cpf) : '')}${maField('E-mail', app.email, 'ma-wide ma-mail')}${rejected ? '' : maField('Sexo', SEX_OPTS[app.sex], 'ma-late') + maField('Estado civil', MARITAL_OPTS[app.maritalStatus], 'ma-late') + maField('Frequência de pesca', FREQ_OPTS[app.fishingFrequency]) + maField('Modalidades', mods, 'ma-wide ma-late')}</dl></div><div class="ma-actions">${rejected ? '<button class="btn btn-ghost" type="button" data-member-application-act="reopen">Reabrir solicitação</button><button class="btn btn-danger" type="button" data-member-application-act="delete">Excluir</button>' : '<button class="btn btn-primary" type="button" data-member-application-act="approve">Aprovar acesso</button><button class="btn btn-danger" type="button" data-member-application-act="reject">Recusar acesso</button>'}</div></li>`;
+    };
+    $('memberApplicationList').innerHTML = memberApplications.length ? memberApplications.map(app => maRow(app, false)).join('') : '<li class="empty-row">Nenhum novo cadastro aguardando aprovação.</li>';
+    $('memberApplicationHistory').innerHTML = rejectedMemberApplications.length ? rejectedMemberApplications.map(app => maRow(app, true)).join('') : '<li class="empty-row">Nenhum acesso recusado.</li>';
     $('reqAdminList').innerHTML = pending.length ? pending.map(r => `<li class="req-card" data-req="${esc(r.id)}">
         <div class="rphoto" ${safeImageSrc(reqPhotos[r.id]) ? `style="background-image:url('${safeImageSrc(reqPhotos[r.id])}')"` : ''} role="img" aria-label="Foto enviada para ${esc(r.name)}"></div>
         <div>
