@@ -2644,11 +2644,6 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               <section data-req-panel="posts">
                 <h4 class="req-title">Aguardando validação</h4>
                 <p class="box-desc">As publicações aparecem no feed assim que são enviadas e só somam pontos no ranking depois de aprovadas. As publicadas como “sem pontuar” não passam por aqui.</p>
-                <!-- TEMPORÁRIO: botão para verificar publicações antigas repetidas. Remover depois que o dono confirmar (este bloco, o JS "dupScan" e nada mais). -->
-                <div class="dup-scan" id="dupScanBox" style="margin:0 0 14px">
-                  <button class="btn btn-ghost" type="button" id="dupScanBtn">Verificar repetidas (temporário)</button>
-                  <div id="dupScanResult" aria-live="polite" style="margin-top:10px"></div>
-                </div>
                 <ul class="admin-list req-list req-queue" id="postReviewList"></ul>
                 <h4 class="req-title">Histórico de postagens analisadas</h4>
                 <div class="hist-tools" data-hist="posts"><label class="feed-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input type="search" data-hist-q placeholder="Buscar por membro, espécie ou local" aria-label="Buscar por membro, espécie ou local"></label><select data-hist-st aria-label="Filtrar por resultado"><option value="all">Todas</option><option value="approved">Aprovadas</option><option value="rejected">Recusadas</option></select><span class="hist-count" id="postHistCount" aria-live="polite"></span></div>
@@ -5971,49 +5966,6 @@ startupDone = true;
       if (!postModal.classList.contains('open')) { editingPostId = job.editId; showPostModal(); postError.textContent = msg; }
       else showToast(`<div><b>Falha no envio</b><small>${esc(msg)}</small></div>`);
     }
-  });
-
-  /* ===== TEMPORÁRIO: verificação de publicações antigas repetidas (só lista e deixa o administrador abrir ou excluir). Remover depois. ===== */
-  const runDupScan = async () => {
-    if (!isAdmin()) return;
-    const btn = $('dupScanBtn'), out = $('dupScanResult'); btn.disabled = true; if (!out.children.length) out.textContent = 'Verificando…';
-    try { await fb.ensureDeferred(); await loadPosts(); } catch (_) { out.textContent = 'Não foi possível carregar as publicações. Tente de novo.'; btn.disabled = false; return; }
-    const byUser = new Map(); let noTime = 0, checked = 0;
-    posts.forEach(p => {
-      if (p.status === 'rejected') return;
-      if (!(Number(p.captureTime) > 0)) { noTime++; return; }
-      checked++; if (!byUser.has(p.user)) byUser.set(p.user, []); byUser.get(p.user).push(p);
-    });
-    const groups = [];
-    byUser.forEach((list, user) => {
-      list.sort((a, b) => a.captureTime - b.captureTime);
-      const parent = list.map((_, i) => i), find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
-      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length && list[j].captureTime - list[i].captureTime <= SEQ_WINDOW_MS; j++) {
-        if (similarCatchOf([list[i]], list[j].speciesId, Number(list[j].captureTime), list[j].id)) parent[find(j)] = find(i);
-      }
-      const clusters = new Map(); list.forEach((p, i) => { const r = find(i); if (!clusters.has(r)) clusters.set(r, []); clusters.get(r).push(p); });
-      clusters.forEach(items => { if (items.length > 1) groups.push({ user, items }); });
-    });
-    groups.sort((a, b) => b.items.length - a.items.length);
-    const statusLabel = { approved: 'aprovada', pending: 'aguardando validação', unscored: 'sem pontuar' };
-    const itemHtml = (p, prev) => `<div style="flex:1 1 140px;max-width:260px;display:flex;flex-direction:column;gap:6px">
-        <button class="post-review-thumb" type="button" data-dup-open="${esc(p.id)}" style="width:100%;height:auto;aspect-ratio:4/5" aria-label="Ampliar a foto de ${esc(p.speciesName)}"><img ${postImgAttrs(p, 'thumb')} alt="Foto de ${esc(p.speciesName)}"></button>
-        <b style="font-size:.9rem">${esc(p.speciesName)}</b>
-        <small>Foto às ${clockOf(p.captureTime)} de ${captureDateLabel(p.captureDate)}${prev ? ` · <b>+${Math.round((p.captureTime - prev.captureTime) / 1000)} s</b> da anterior` : ''}</small>
-        <small>${statusLabel[p.status] || esc(p.status)} · publicada em ${fmtShort(postedAt(p))}</small>
-        <button class="btn btn-danger" type="button" data-dup-del="${esc(p.id)}">Excluir esta</button>
-      </div>`;
-    out.innerHTML = `<p class="hint">${checked} publicações com hora de foto verificadas${noTime ? `; ${noTime} sem hora da foto (não dá para comparar)` : ''}. ${groups.length ? `${groups.length} grupo(s) suspeito(s). Toque na foto para ampliar; você decide quais excluir.` : 'Nenhuma foto repetida ou do mesmo peixe encontrada.'}</p>` +
-      groups.map(g => `<div style="border:1px solid var(--line);border-radius:8px;padding:12px;margin:0 0 12px"><p style="margin:0 0 10px"><b>${esc(displayName(g.user))}</b> · ${g.items.length} publicações com fotos em sequência</p><div style="display:flex;flex-wrap:wrap;gap:12px">${g.items.map((p, i) => itemHtml(p, i ? g.items[i - 1] : null)).join('')}</div></div>`).join('');
-    btn.disabled = false;
-  };
-  $('dupScanBtn').addEventListener('click', runDupScan);
-  $('dupScanResult').addEventListener('click', async e => {
-    if (!isAdmin()) return;
-    const open = e.target.closest('[data-dup-open]'); if (open) { openPostView(open.dataset.dupOpen); return; }
-    const del = e.target.closest('[data-dup-del]'); if (!del) return;
-    del.disabled = true;
-    try { await deletePostAction(del.dataset.dupDel); } finally { await runDupScan(); }
   });
 
   /* ===== Ranking (pontuação e quantidade) ===== */
