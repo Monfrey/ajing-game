@@ -2644,6 +2644,11 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               <section data-req-panel="posts">
                 <h4 class="req-title">Aguardando validação</h4>
                 <p class="box-desc">As publicações aparecem no feed assim que são enviadas e só somam pontos no ranking depois de aprovadas. As publicadas como “sem pontuar” não passam por aqui.</p>
+                <!-- TEMPORÁRIO: botão para verificar publicações antigas repetidas. Remover depois que o dono confirmar (este bloco, o JS "dupScan" e nada mais). -->
+                <div class="dup-scan" id="dupScanBox" style="margin:0 0 14px">
+                  <button class="btn btn-ghost" type="button" id="dupScanBtn">Verificar repetidas (temporário)</button>
+                  <div id="dupScanResult" aria-live="polite" style="margin-top:10px"></div>
+                </div>
                 <ul class="admin-list req-list req-queue" id="postReviewList"></ul>
                 <h4 class="req-title">Histórico de postagens analisadas</h4>
                 <div class="hist-tools" data-hist="posts"><label class="feed-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input type="search" data-hist-q placeholder="Buscar por membro, espécie ou local" aria-label="Buscar por membro, espécie ou local"></label><select data-hist-st aria-label="Filtrar por resultado"><option value="all">Todas</option><option value="approved">Aprovadas</option><option value="rejected">Recusadas</option></select><span class="hist-count" id="postHistCount" aria-live="polite"></span></div>
@@ -3953,6 +3958,11 @@ const fb = {
     }
     return result;
   },
+  // Publicações do mesmo membro com a foto tirada a até 30 s da hora informada (consulta curta: costuma ler 0 ou 1 documento; exige o índice user + captureTime)
+  similarCatches: async (user, t) => {
+    const snap = await getDocs(query(fsCol(fdb, 'posts'), where('user', '==', user), where('captureTime', '>=', t - SEQ_WINDOW_MS), where('captureTime', '<=', t + SEQ_WINDOW_MS)));
+    return snap.docs.map(d => { const x = d.data(); return { id: d.id, speciesId: x.speciesId, captureTime: x.captureTime, status: x.status }; });
+  },
   discardAccount: async () => { const u = fbAuth.currentUser; if (u) await u.delete(); },
   submitMemberApplication: async (uid, data) => {
     const app = { ...clean(data), uid, status: 'pending', created: Date.now() };
@@ -4913,6 +4923,20 @@ startupDone = true;
   const OLD_PHOTO_REASON = `Aceitamos fotos de até ${PHOTO_MAX_DAYS} dias. A foto será postada, mas não pontuará.`;
   const SCREENSHOT_REASON = 'Esta imagem parece ser um print, e não uma foto da câmera. A foto será postada, mas não pontuará.';
   const DATE_MISMATCH_REASON = 'A data dos metadados não corresponde à data da captura informada. A foto será postada, mas não pontuará.';
+  // Foto repetida / mesmo peixe em sequência: mesmo membro, mesma espécie, fotos tiradas com até 30 s de diferença (pela hora dos metadados),
+  // ou a mesma foto reenviada (mesma hora, até 2 s) mesmo com outra espécie. Compara só com publicações não recusadas.
+  const SEQ_WINDOW_MS = 30000, SAME_PHOTO_MS = 2000;
+  const similarCatchOf = (list, speciesId, t, excludeId) => {
+    let best = null;
+    (list || []).forEach(o => {
+      if (!o || o.id === excludeId || o.status === 'rejected' || !(Number(o.captureTime) > 0)) return;
+      const diff = Math.abs(Number(o.captureTime) - t), same = o.speciesId === speciesId;
+      if (diff <= SAME_PHOTO_MS || (same && diff <= SEQ_WINDOW_MS)) { if (!best || diff < best.diff) best = { id: o.id, captureTime: Number(o.captureTime), diff, samePhoto: diff <= SAME_PHOTO_MS }; }
+    });
+    return best;
+  };
+  const clockOf = ts => { const d = new Date(ts), z = n => String(n).padStart(2, '0'); return `${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
+  const similarReason = (m, willBePending) => `${m.samePhoto ? 'Esta foto parece ser a mesma de outra publicação sua' : 'Esta foto parece ser do mesmo peixe de outra publicação sua'} (foto tirada às ${clockOf(m.captureTime)}). Ela foi publicada, mas ${willBePending ? 'não pontua automaticamente: aguarda a validação de um administrador.' : 'não pontuará.'}`;
   const auditEligible = a => !!(a && !a.dateUnverified && a.imageTime > 0 && !a.oldImageDate && !a.possibleScreenshot);
   const autoRejectReason = (audit, captureDate) => {
     if (!audit) return '';
@@ -5849,7 +5873,7 @@ startupDone = true;
     closePostModal(false);
     if (!job.editId) { showTab('social'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     topProgress.start();
-    let revalidate = false, autoApproved = false, autoRejectedReason = '';
+    let revalidate = false, autoApproved = false, autoRejectedReason = '', similar = null, similarEdit = null;
     try {
       if (job.editId) {
         const original = posts.find(p => p.id === job.editId);
@@ -5876,12 +5900,22 @@ startupDone = true;
           delete updated.pointsOverride;
           delete updated.reviewed; delete updated.reviewer;
         }
+        // foto nova repetida ou do mesmo peixe de outra publicação: se estava aprovada, deixa de pontuar (as regras permitem só 'sem pontuar' nesta edição)
+        if (photoChanged && !speciesChanged && !autoRejectedReason && original.status === 'approved') {
+          const shotAt = captureTimeOf(job.audit);
+          try { if (shotAt) similarEdit = similarCatchOf(await fb.similarCatches(currentUser(), shotAt), updated.speciesId, shotAt, original.id); } catch (_) { similarEdit = null; }
+          if (similarEdit) { updated.status = 'unscored'; delete updated.pointsOverride; delete updated.reviewed; delete updated.reviewer; }
+        }
         if (photoChanged) await postsDB.putWithAudit(updated, job.audit, media);
         else await postsDB.put(updated);
       } else {
         const shotDate = job.audit && job.audit.imageTime > 0 && !job.audit.oldImageDate ? localDateValue(new Date(job.audit.imageTime)) : captureDate;
         autoRejectedReason = autoRejectReason(job.audit, shotDate);
-        const autoOk = !noScore && !autoRejectedReason && auditEligible(job.audit), now = Date.now();
+        const eligible = !noScore && !autoRejectedReason && auditEligible(job.audit), now = Date.now();
+        // foto repetida ou mesmo peixe em sequência: publica, mas vai para a validação de um administrador (nunca aprova sozinha)
+        const shotAt = captureTimeOf(job.audit);
+        try { if (eligible && shotAt) similar = similarCatchOf(await fb.similarCatches(currentUser(), shotAt), sp.id, shotAt, ''); } catch (_) { similar = null; }
+        const autoOk = eligible && !similar;
         autoApproved = autoOk;
         const base = { id: uid(), user: currentUser(), speciesId: sp.id, speciesName: sp.name, points: sp.points, place, ...(munCode ? { mun: munCode } : {}), captureDate: shotDate, ...(captureTimeOf(job.audit) ? { captureTime: captureTimeOf(job.audit) } : {}), ...(job.size ? { size: job.size } : {}), caption: job.caption, photoV: 1, created: now };
         const auditData = job.audit || { fileType: '', fileSize: 0, imageDate: '', imageTime: 0, software: '', possibleScreenshot: false, oldImageDate: false, dateUnverified: true }, media = { full: job.image, thumb: await makeThumb(job.image) };
@@ -5902,6 +5936,8 @@ startupDone = true;
       topProgress.done();
       showToast(revalidate
         ? `<div><b>Publicação atualizada</b><small>A espécie mudou e a captura foi enviada para aprovação de um administrador.</small></div>`
+        : similar || similarEdit
+          ? `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>${esc(similarReason(similar || similarEdit, !!similar))}</small></div>`
         : autoRejectedReason
           ? `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>${esc(autoRejectedReason)}</small></div>`
           : noScore ? `<div><b>${editedId ? 'Publicação atualizada' : 'Publicação enviada ao feed'}</b><small>Publicada sem pontuar: não entra no ranking nem na carta.</small></div>`
@@ -5913,6 +5949,33 @@ startupDone = true;
       if (!postModal.classList.contains('open')) { editingPostId = job.editId; showPostModal(); postError.textContent = msg; }
       else showToast(`<div><b>Falha no envio</b><small>${esc(msg)}</small></div>`);
     }
+  });
+
+  /* ===== TEMPORÁRIO: verificação de publicações antigas repetidas (só lista; não altera nada). Remover depois. ===== */
+  $('dupScanBtn').addEventListener('click', async () => {
+    if (!isAdmin()) return;
+    const btn = $('dupScanBtn'), out = $('dupScanResult'); btn.disabled = true; out.textContent = 'Verificando…';
+    try { await fb.ensureDeferred(); await loadPosts(); } catch (_) { out.textContent = 'Não foi possível carregar as publicações. Tente de novo.'; btn.disabled = false; return; }
+    const byUser = new Map(); let noTime = 0, checked = 0;
+    posts.forEach(p => {
+      if (p.status === 'rejected') return;
+      if (!(Number(p.captureTime) > 0)) { noTime++; return; }
+      checked++; if (!byUser.has(p.user)) byUser.set(p.user, []); byUser.get(p.user).push(p);
+    });
+    const groups = [];
+    byUser.forEach((list, user) => {
+      list.sort((a, b) => a.captureTime - b.captureTime);
+      const parent = list.map((_, i) => i), find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+      for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length && list[j].captureTime - list[i].captureTime <= SEQ_WINDOW_MS; j++) {
+        if (similarCatchOf([list[i]], list[j].speciesId, Number(list[j].captureTime), list[j].id)) parent[find(j)] = find(i);
+      }
+      const clusters = new Map(); list.forEach((p, i) => { const r = find(i); if (!clusters.has(r)) clusters.set(r, []); clusters.get(r).push(p); });
+      clusters.forEach(items => { if (items.length > 1) groups.push({ user, items }); });
+    });
+    groups.sort((a, b) => b.items.length - a.items.length);
+    const statusLabel = { approved: 'aprovada', pending: 'aguardando validação', unscored: 'sem pontuar' };
+    out.innerHTML = `<p class="hint">${checked} publicações com hora de foto verificadas${noTime ? `; ${noTime} sem hora da foto (não dá para comparar)` : ''}. ${groups.length ? `${groups.length} grupo(s) suspeito(s):` : 'Nenhuma foto repetida ou do mesmo peixe encontrada.'}</p>` + (groups.length ? `<ul class="admin-list">${groups.map(g => `<li><span class="grow"><b>${esc(displayName(g.user))}</b> · ${g.items.length} publicações${g.items.map(p => `<small>${esc(p.speciesName)} · foto às ${clockOf(p.captureTime)} de ${captureDateLabel(p.captureDate)} · ${statusLabel[p.status] || esc(p.status)} · publicada em ${fmtShort(postedAt(p))}</small>`).join('')}</span></li>`).join('')}</ul>` : '');
+    btn.disabled = false;
   });
 
   /* ===== Ranking (pontuação e quantidade) ===== */
@@ -9016,6 +9079,8 @@ startupDone = true;
       if (audit.possibleScreenshot) flags.push('Possível captura de tela (sinal de nome/software)');
       if (audit.dateUnverified || !audit.imageDate) flags.push('Data original não verificável (sem EXIF)');
       if (!audit.fileType) flags.push('Publicação antiga: verificação não registrada');
+      { const near = p.captureTime ? posts.filter(o => o.user === p.user && o.id !== p.id && o.status !== 'rejected' && similarCatchOf([o], p.speciesId, Number(p.captureTime), p.id)) : [];
+        if (near.length) flags.push(`Possível foto repetida ou mesmo peixe: ${near.length} outra(s) publicação(ões) do mesmo membro com a foto tirada a até 30 s (${near.slice(0, 3).map(o => `${o.speciesName} às ${clockOf(o.captureTime)}`).join('; ')})`); }
       if (p.captureTime && p.serverAt && Number(p.captureTime) > Number(p.serverAt) + CLOCK_TOLERANCE) flags.push('Hora da foto posterior ao envio: o relógio do celular pode ter sido alterado');
       return `<li data-post-review="${esc(p.id)}">
       <button class="post-review-thumb" type="button" data-review-open="${esc(p.id)}" aria-label="Ampliar captura de ${esc(displayName(p.user))}"><img ${postImgAttrs(p, 'thumb')} alt="Captura de ${esc(p.speciesName)}"></button>
