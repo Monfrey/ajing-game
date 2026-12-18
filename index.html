@@ -3183,6 +3183,16 @@ const rebuildFeedScoreSummaries = async () => {
   C.config = { ...C.config, feedScoreMeta: { ready: true, version: 1, postCount: response.data.posts, userCount: response.data.users } };
   return response.data;
 };
+// Apaga o login (Authentication) de uma pessoa excluída, pela Cloud Function deleteAuthLogin (só administradores). Nunca bloqueia a exclusão: devolve true/false.
+const removeAuthLogin = async uid => {
+  try {
+    if (!uid) return false;
+    if (!feedFunctionsApi) feedFunctionsApi = import('https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js');
+    const { getFunctions, httpsCallable } = await feedFunctionsApi;
+    await httpsCallable(getFunctions(fbApp, SCORE_FUNCTIONS_REGION), 'deleteAuthLogin')({ uid });
+    return true;
+  } catch (e) { console.warn('Login não apagado', e && (e.code || e.message)); return false; }
+};
 const ensureRankScoreSummaries = async () => {
   if (!feedFunctionsApi) feedFunctionsApi = import('https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js');
   const { getFunctions, httpsCallable } = await feedFunctionsApi;
@@ -3906,9 +3916,11 @@ const fb = {
     if (app.cpf) await fb.releaseCpf(app.cpf, uid);
     await deleteDoc(fsDoc(fdb, 'memberApplications', uid));
     const rest = { ...C.memberApplications }; delete rest[uid]; C.memberApplications = rest;
+    return { loginRemoved: await removeAuthLogin(uid) };
   },
+  removeAuthLogin,
   // Apaga TODOS os dados de um usuário excluído: publicações (com fotos, miniaturas e auditorias), curtidas em publicações
-  // de outras pessoas, mensagens, perfil, solicitações, CPF/telefone e cadastro. O login (Authentication) só se apaga no console.
+  // de outras pessoas, mensagens, perfil, solicitações, CPF/telefone e cadastro. O login (Authentication) é apagado à parte, por removeAuthLogin.
   purgeUserData: async (uid, username, onProgress = () => {}) => {
     if (!fbIsAdmin()) throw new Error('Somente administradores.');
     const say = text => { try { onProgress(text); } catch (_) {} };
@@ -7773,9 +7785,10 @@ startupDone = true;
     }
     if (act === 'delete') {
       if (u.role === 'admin' && u.active !== false && activeAdmins(users).length === 1) { await showNotice('É preciso manter pelo menos um administrador ativo.'); return; }
-      if (!(await askConfirm(`Excluir "${u.username}" definitivamente? Serão apagados todos os dados dessa pessoa: perfil, publicações com fotos, curtidas, mensagens, solicitações, CPF e telefone. Não dá para desfazer. Para apenas bloquear o acesso, use Desativar.`, { danger: true, confirmText: 'Excluir tudo' }))) return;
+      if (!(await askConfirm(`Excluir "${u.username}" definitivamente? Serão apagados todos os dados dessa pessoa: perfil, publicações com fotos, curtidas, mensagens, solicitações, CPF, telefone e o login (e-mail). Não dá para desfazer. Para apenas bloquear o acesso, use Desativar.`, { danger: true, confirmText: 'Excluir tudo' }))) return;
       try { await fb.purgeUserData(u.uid, u.username, text => { $('userSaved').textContent = `${u.username}: ${text}`; }); }
       catch (purgeErr) { $('userSaved').textContent = ''; await showNotice(`Não foi possível apagar todos os dados de ${u.username}; o usuário foi mantido. Tente de novo. (${(purgeErr && (purgeErr.code || purgeErr.message)) || 'erro'})`); renderAdmin(); return; }
+      const loginRemoved = await fb.removeAuthLogin(u.uid);
       writeJSON('ajing-users', users.filter(x => x.username !== u.username));
       const champs = getChamps(); champs.forEach(c => {
         if (Array.isArray(c.registrations)) c.registrations = c.registrations.filter(name => name !== u.username);
@@ -7788,7 +7801,7 @@ startupDone = true;
       }
       renderChampion(); renderAll();
       if (editingUser === u.username) closeUserForm();
-      $('userSaved').textContent = `Usuário ${u.username} excluído com todos os dados. Para apagar também o login, remova o e-mail em Authentication, no console do Firebase.`;
+      $('userSaved').textContent = loginRemoved ? `Usuário ${u.username} excluído com todos os dados e com o login. O e-mail fica livre para um novo cadastro.` : `Usuário ${u.username} excluído com todos os dados. Não foi possível apagar o login: remova o e-mail em Authentication, no console do Firebase.`;
     }
     renderAdmin();
   });
@@ -9064,9 +9077,9 @@ startupDone = true;
       return;
     }
     if (action === 'delete') {
-      if (app.status !== 'rejected' || !(await askConfirm(`Excluir definitivamente a solicitação recusada de ${username || email}? O CPF dessa pessoa fica livre para um novo cadastro. Esta ação não pode ser desfeita.`, { danger: true, confirmText: 'Excluir' }))) return;
+      if (app.status !== 'rejected' || !(await askConfirm(`Excluir definitivamente a solicitação recusada de ${username || email}? O CPF e o e-mail (login) dessa pessoa ficam livres para um novo cadastro. Esta ação não pode ser desfeita.`, { danger: true, confirmText: 'Excluir' }))) return;
       button.disabled = true; $('reqAdminError').textContent = ''; $('reqAdminSaved').textContent = '';
-      try { await fb.deleteMemberApplication(uid); $('reqAdminSaved').textContent = `Solicitação de ${username || email} excluída. Se a pessoa quiser se cadastrar de novo com o mesmo e-mail, remova o login dela em Authentication, no console do Firebase.`; renderRequests(); }
+      try { const done = await fb.deleteMemberApplication(uid); $('reqAdminSaved').textContent = done && done.loginRemoved ? `Solicitação de ${username || email} excluída. O CPF e o e-mail ficam livres para um novo cadastro.` : `Solicitação de ${username || email} excluída e CPF liberado, mas não foi possível remover o login. Para a pessoa usar o mesmo e-mail de novo, remova-o em Authentication, no console do Firebase.`; renderRequests(); }
       catch (deleteErr) { $('reqAdminError').textContent = fb.errMsg(deleteErr); button.disabled = false; }
       return;
     }
