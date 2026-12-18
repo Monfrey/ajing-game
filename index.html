@@ -223,6 +223,9 @@ section.alt{background:var(--surface);border-block:1px solid var(--line)}
 .modal-head{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
 .modal-head .logo-img{width:32px;height:32px}
 .modal-head strong{flex:1;font-stretch:85%}
+/* Botão de pagamento da janela final do cadastro: largo, centralizado e em destaque */
+#loginModal .modal-card:has(#signupSuccess:not([hidden])) #loginClose{border-color:transparent;background:transparent;opacity:.7}
+#signupSuccess .btn.signup-pay{display:flex;width:100%;min-height:58px;margin:22px 0 4px;font-size:1.15rem;font-weight:800;letter-spacing:.01em;box-shadow:0 8px 20px rgba(0,0,0,.18)}
 .modal-body{padding:20px}
 .modal-body h2{font-size:1.35rem;margin-bottom:4px}
 .modal-body > p{font-size:.88rem;color:var(--muted);margin-bottom:16px}
@@ -3085,7 +3088,6 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
         <p id="signupMailNote" style="white-space:pre-line" hidden></p>
         <p id="signupDefaultNote">A administração vai analisar o seu cadastro. Depois da aprovação, é só entrar com o e-mail e a senha que você informou. Se tentar entrar antes, o site mostra que o cadastro ainda está em análise.</p>
         <button class="btn btn-primary" id="signupContinue" type="button">OK</button>
-        <button class="link-btn" id="signupClose" type="button" hidden>Fechar</button>
       </section>
     </div>
   </div>
@@ -4552,14 +4554,14 @@ startupDone = true;
   let lastFocus = null, showingSignupSuccess = false;
   // Janela final do cadastro: com link de pagamento definido no painel, o botão "OK" vira o botão de pagamento
   const applySignupPay = pay => {
-    const b = $('signupContinue'), c = $('signupClose');
-    if (pay && pay.url) { b.textContent = pay.label || 'Pagar agora'; b.dataset.pay = pay.url; c.hidden = false; }
-    else { b.textContent = 'OK'; delete b.dataset.pay; c.hidden = true; }
+    const b = $('signupContinue');
+    if (pay && pay.url) { b.textContent = pay.label || 'Pagar agora'; b.dataset.pay = pay.url; b.classList.add('signup-pay'); }
+    else { b.textContent = 'OK'; delete b.dataset.pay; b.classList.remove('signup-pay'); }
   };
   const setSignupSuccess = visible => {
     showingSignupSuccess = visible; signupSuccess.hidden = !visible;
     loginForm.hidden = visible; signupForm.hidden = true;
-    $('loginTitle').hidden = visible; $('loginDescription').hidden = visible; $('loginClose').hidden = visible;
+    $('loginTitle').hidden = visible; $('loginDescription').hidden = visible; $('loginClose').hidden = visible && !$('signupContinue').dataset.pay; // com botão de pagamento, o X do canto fica visível para fechar
     modal.querySelector('[role="dialog"]').setAttribute('aria-labelledby', visible ? 'signupSuccessTitle' : 'loginTitle');
   };
   const cpfDigits = value => String(value || '').replace(/\D/g, '').slice(0, 11);
@@ -4607,7 +4609,7 @@ startupDone = true;
     lastFocus && lastFocus.focus && lastFocus.focus();
   };
   $('membersBtn').addEventListener('click', () => { closeMenu(); currentUser() ? showMembers() : openLogin(); });
-  $('loginClose').addEventListener('click', closeLogin);
+  $('loginClose').addEventListener('click', () => { if (showingSignupSuccess) setSignupSuccess(false); closeLogin(); });
   // Regulamento: mesma versão da aba Regulamento (editável em Conteúdo do site › Marca e textos › Regulamento)
   const termsModal = $('termsModal');
   let termsReturnFocus = null;
@@ -4717,7 +4719,6 @@ startupDone = true;
     } finally { btn.disabled = false; }
   });
   $('signupContinue').addEventListener('click', () => { const url = $('signupContinue').dataset.pay; if (url) window.open(url, '_blank', 'noopener,noreferrer'); setSignupSuccess(false); closeLogin(); });
-  $('signupClose').addEventListener('click', () => { setSignupSuccess(false); closeLogin(); });
   $('forgotPass').addEventListener('click', async () => {
     const email = $('loginUser').value.trim().toLowerCase();
     loginError.textContent = ''; $('loginInfo').textContent = '';
