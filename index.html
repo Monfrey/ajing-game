@@ -4938,6 +4938,16 @@ startupDone = true;
     return best;
   };
   const duplicateReason = t => `Esta foto já foi publicada por você (foto tirada às ${clockOf(t)}, com a mesma hora e os mesmos metadados de outra publicação). Cada foto só pode ser publicada uma vez: escolha outra foto.`;
+  // Verificação no botão "Avançar" do recorte (antes de preencher a publicação): a espécie ainda não foi escolhida, então vale qualquer espécie.
+  // Bloqueia a foto repetida (mesma hora nos metadados) e a foto de um peixe já enviado (outra publicação do mesmo membro a até 30 s).
+  const repeatedPhotoCheck = async (audit, excludeId) => {
+    const t = captureTimeOf(audit); if (!t) return {};
+    let near; try { near = await fb.similarCatches(currentUser(), t); } catch (e) { console.warn('Verificação de foto repetida indisponível', e && (e.code || e.message)); return { failed: (e && (e.code || e.message)) || 'erro' }; }
+    const rows = near.filter(o => o.id !== excludeId && o.status !== 'rejected' && Number(o.captureTime) > 0).sort((a, b) => Math.abs(a.captureTime - t) - Math.abs(b.captureTime - t));
+    if (!rows.length) return {};
+    if (Math.abs(rows[0].captureTime - t) === 0) return { block: duplicateReason(t) };
+    return { block: `Esta foto parece ser de um peixe que você já enviou (a outra foi tirada às ${clockOf(rows[0].captureTime)}, ${Math.round(Math.abs(rows[0].captureTime - t) / 1000)} s antes ou depois). Escolha outra foto.` };
+  };
   const clockOf = ts => { const d = new Date(ts), z = n => String(n).padStart(2, '0'); return `${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
   const similarReason = (m, willBePending) => `${m.samePhoto ? 'Esta foto parece ser a mesma de outra publicação sua' : 'Esta foto parece ser do mesmo peixe de outra publicação sua'} (foto tirada às ${clockOf(m.captureTime)}). Ela foi publicada, mas ${willBePending ? 'não pontua automaticamente: aguarda a validação de um administrador.' : 'não pontuará.'}`;
   const auditEligible = a => !!(a && !a.dateUnverified && a.imageTime > 0 && !a.oldImageDate && !a.possibleScreenshot);
@@ -5120,8 +5130,11 @@ startupDone = true;
     if (!file.type.startsWith('image/')) { postError.textContent = 'Escolha um arquivo de imagem (JPG, PNG ou WebP).'; if (!editingPostId) showPostModal(); return; }
     postError.textContent = '';
     postImageAudit = null; renderAuditNote();
-    postImagePending = Promise.all([readFileURL(file).then(pcOpen), inspectPostImage(file)]).then(([src, audit]) => {
+    postImagePending = Promise.all([readFileURL(file).then(pcOpen), inspectPostImage(file)]).then(async ([src, audit]) => {
       if (!src) return; // recorte cancelado: mantém a foto anterior (ou nenhuma)
+      const repeated = await repeatedPhotoCheck(audit, editingPostId || '');
+      if (repeated.block) { postError.textContent = repeated.block; if (!editingPostId) showPostModal(); return; }
+      if (repeated.failed) showToast(`<div><b>Verificação de foto repetida indisponível</b><small>Não foi possível conferir agora (${esc(String(repeated.failed))}). A publicação segue normalmente.</small></div>`);
       setPostImage(src); postImageAudit = audit;
       const original = editingPostId && posts.find(p => p.id === editingPostId);
       const detectedCaptureDate = audit.imageTime > 0 && !audit.oldImageDate ? localDateValue(new Date(audit.imageTime)) : localDateValue(new Date());
