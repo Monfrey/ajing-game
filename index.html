@@ -5951,10 +5951,10 @@ startupDone = true;
     }
   });
 
-  /* ===== TEMPORÁRIO: verificação de publicações antigas repetidas (só lista; não altera nada). Remover depois. ===== */
-  $('dupScanBtn').addEventListener('click', async () => {
+  /* ===== TEMPORÁRIO: verificação de publicações antigas repetidas (só lista e deixa o administrador abrir ou excluir). Remover depois. ===== */
+  const runDupScan = async () => {
     if (!isAdmin()) return;
-    const btn = $('dupScanBtn'), out = $('dupScanResult'); btn.disabled = true; out.textContent = 'Verificando…';
+    const btn = $('dupScanBtn'), out = $('dupScanResult'); btn.disabled = true; if (!out.children.length) out.textContent = 'Verificando…';
     try { await fb.ensureDeferred(); await loadPosts(); } catch (_) { out.textContent = 'Não foi possível carregar as publicações. Tente de novo.'; btn.disabled = false; return; }
     const byUser = new Map(); let noTime = 0, checked = 0;
     posts.forEach(p => {
@@ -5974,8 +5974,24 @@ startupDone = true;
     });
     groups.sort((a, b) => b.items.length - a.items.length);
     const statusLabel = { approved: 'aprovada', pending: 'aguardando validação', unscored: 'sem pontuar' };
-    out.innerHTML = `<p class="hint">${checked} publicações com hora de foto verificadas${noTime ? `; ${noTime} sem hora da foto (não dá para comparar)` : ''}. ${groups.length ? `${groups.length} grupo(s) suspeito(s):` : 'Nenhuma foto repetida ou do mesmo peixe encontrada.'}</p>` + (groups.length ? `<ul class="admin-list">${groups.map(g => `<li><span class="grow"><b>${esc(displayName(g.user))}</b> · ${g.items.length} publicações${g.items.map(p => `<small>${esc(p.speciesName)} · foto às ${clockOf(p.captureTime)} de ${captureDateLabel(p.captureDate)} · ${statusLabel[p.status] || esc(p.status)} · publicada em ${fmtShort(postedAt(p))}</small>`).join('')}</span></li>`).join('')}</ul>` : '');
+    const itemHtml = (p, prev) => `<div style="flex:1 1 140px;max-width:260px;display:flex;flex-direction:column;gap:6px">
+        <button class="post-review-thumb" type="button" data-dup-open="${esc(p.id)}" style="width:100%;height:auto;aspect-ratio:4/5" aria-label="Ampliar a foto de ${esc(p.speciesName)}"><img ${postImgAttrs(p, 'thumb')} alt="Foto de ${esc(p.speciesName)}"></button>
+        <b style="font-size:.9rem">${esc(p.speciesName)}</b>
+        <small>Foto às ${clockOf(p.captureTime)} de ${captureDateLabel(p.captureDate)}${prev ? ` · <b>+${Math.round((p.captureTime - prev.captureTime) / 1000)} s</b> da anterior` : ''}</small>
+        <small>${statusLabel[p.status] || esc(p.status)} · publicada em ${fmtShort(postedAt(p))}</small>
+        <button class="btn btn-danger" type="button" data-dup-del="${esc(p.id)}">Excluir esta</button>
+      </div>`;
+    out.innerHTML = `<p class="hint">${checked} publicações com hora de foto verificadas${noTime ? `; ${noTime} sem hora da foto (não dá para comparar)` : ''}. ${groups.length ? `${groups.length} grupo(s) suspeito(s). Toque na foto para ampliar; você decide quais excluir.` : 'Nenhuma foto repetida ou do mesmo peixe encontrada.'}</p>` +
+      groups.map(g => `<div style="border:1px solid var(--line);border-radius:8px;padding:12px;margin:0 0 12px"><p style="margin:0 0 10px"><b>${esc(displayName(g.user))}</b> · ${g.items.length} publicações com fotos em sequência</p><div style="display:flex;flex-wrap:wrap;gap:12px">${g.items.map((p, i) => itemHtml(p, i ? g.items[i - 1] : null)).join('')}</div></div>`).join('');
     btn.disabled = false;
+  };
+  $('dupScanBtn').addEventListener('click', runDupScan);
+  $('dupScanResult').addEventListener('click', async e => {
+    if (!isAdmin()) return;
+    const open = e.target.closest('[data-dup-open]'); if (open) { openPostView(open.dataset.dupOpen); return; }
+    const del = e.target.closest('[data-dup-del]'); if (!del) return;
+    del.disabled = true;
+    try { await deletePostAction(del.dataset.dupDel); } finally { await runDupScan(); }
   });
 
   /* ===== Ranking (pontuação e quantidade) ===== */
