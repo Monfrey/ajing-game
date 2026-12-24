@@ -5505,6 +5505,14 @@ startupDone = true;
       const src = safeImageSrc(data);
       try { const pre = new Image(); pre.src = src; if (pre.decode) await pre.decode(); } catch (_) {}  // prepara antes de trocar: sem piscar
       img.src = src; img.dataset.mediaLoaded = '1'; img.classList.remove('media-loading', 'media-preview');
+    } else {
+      // Falha momentânea (rede ou login ainda não prontos na abertura): tenta de novo, no máximo 3 vezes, em vez de deixar a miniatura em branco até trocar de aba.
+      // Foto que o servidor confirmou não existir não gera nova leitura (postMedia a descarta sem consultar).
+      const tries = Number(img.dataset.mediaRetry || 0);
+      if (tries < 3) {
+        img.dataset.mediaRetry = String(tries + 1);
+        setTimeout(() => { if (img.isConnected && !img.dataset.mediaLoaded) { if (mediaObserver) mediaObserver.observe(img); else loadMediaImg(img); } }, 1500 * (tries + 1));
+      }
     }
   };
   const mediaObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) { mediaObserver.unobserve(e.target); loadMediaImg(e.target); } }), { rootMargin: '900px 0px' }) : null;
@@ -8440,10 +8448,23 @@ startupDone = true;
     slideImagePending = new Promise(resolve => {
       const r = new FileReader();
       r.onload = () => { const img = new Image(); img.onload = () => {
-        const s = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        let d = c.toDataURL('image/webp', .78); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/png'); // mantém transparência
+        // O slide é gravado dentro do documento (limite de 1 MB no Firestore): a imagem precisa ficar abaixo de ~700 KB.
+        // WebP é o mais leve; onde o aparelho não gera WebP (Safari do iPhone), usa PNG só se couber (mantém transparência) e senão JPEG; se ainda passar, reduz o tamanho.
+        const MAX_CHARS = 700000;
+        let s = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight)), d = '';
+        for (let i = 0; i < 6; i++) {
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
+          const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+          d = c.toDataURL('image/webp', .78);
+          if (!d.startsWith('data:image/webp')) {
+            d = c.toDataURL('image/png');
+            if (d.length > MAX_CHARS) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', .8); }
+          }
+          if (d.length <= MAX_CHARS) break;
+          s *= .8;
+        }
+        if (d.length > 1000000) { slideError.textContent = 'A imagem ficou grande demais mesmo reduzida. Escolha outra imagem ou uma versão menor.'; resolve(); return; }
         slideImage = d; setSlideThumb(); resolve();
       }; img.onerror = () => { slideError.textContent = 'Não foi possível ler essa imagem. Tente outro arquivo.'; resolve(); }; img.src = String(r.result || ''); };
       r.onerror = () => resolve(); r.readAsDataURL(file);
