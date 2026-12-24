@@ -2693,6 +2693,14 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               <section data-req-panel="posts">
                 <h4 class="req-title">Aguardando validação</h4>
                 <p class="box-desc">As publicações aparecem no feed assim que são enviadas e só somam pontos no ranking depois de aprovadas. As publicadas como “sem pontuar” não passam por aqui.</p>
+                <!-- TEMPORÁRIO: impressões digitais das fotos antigas e busca de fotos repetidas entre membros. Remover depois que o dono confirmar (este bloco, a função runFpBackfill/runFpScan e os ouvintes fpFillBtn/fpScanBtn/fpResult). -->
+                <div class="fp-tools" id="fpBox" style="margin:0 0 14px">
+                  <div style="display:flex;flex-wrap:wrap;gap:8px">
+                    <button class="btn btn-ghost" type="button" id="fpFillBtn">1. Gerar impressões das fotos antigas (temporário)</button>
+                    <button class="btn btn-ghost" type="button" id="fpScanBtn">2. Procurar fotos repetidas entre membros (temporário)</button>
+                  </div>
+                  <div id="fpResult" aria-live="polite" style="margin-top:10px"></div>
+                </div>
                 <ul class="admin-list req-list req-queue" id="postReviewList"></ul>
                 <h4 class="req-title">Histórico de postagens analisadas</h4>
                 <div class="hist-tools" data-hist="posts"><label class="feed-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input type="search" data-hist-q placeholder="Buscar por membro, espécie ou local" aria-label="Buscar por membro, espécie ou local"></label><select data-hist-st aria-label="Filtrar por resultado"><option value="all">Todas</option><option value="approved">Aprovadas</option><option value="rejected">Recusadas</option></select><span class="hist-count" id="postHistCount" aria-live="polite"></span></div>
@@ -4008,6 +4016,17 @@ const fb = {
     const snap = await getDocs(query(fsCol(fdb, 'posts'), where('captureTime', '>=', t - 30000), where('captureTime', '<=', t + 30000)));
     return snap.docs.map(d => { const x = d.data(); return { id: d.id, user: x.user, speciesId: x.speciesId, captureTime: x.captureTime, status: x.status }; }).filter(x => x.user === user);
   },
+  // Impressão digital das fotos: publicações (de qualquer membro) cujas faixas do código coincidem com as informadas. Uma consulta só (array-contains-any, índice automático).
+  postsByPhash: async bands => {
+    const snap = await getDocs(query(fsCol(fdb, 'posts'), where('pband', 'array-contains-any', bands)));
+    return snap.docs.map(d => { const x = d.data(); return { id: d.id, user: x.user, status: x.status, phash: x.phash, created: x.created }; });
+  },
+  // Ferramenta temporária do administrador: grava a impressão digital nas publicações antigas
+  backfillPhash: async entries => {
+    const batch = writeBatch(fdb);
+    entries.forEach(e => batch.update(fsDoc(fdb, 'posts', e.id), { phash: e.phash, pband: e.pband }));
+    await batch.commit();
+  },
   discardAccount: async () => { const u = fbAuth.currentUser; if (u) await u.delete(); },
   submitMemberApplication: async (uid, data) => {
     const app = { ...clean(data), uid, status: 'pending', created: Date.now() };
@@ -4960,7 +4979,7 @@ startupDone = true;
   const localDateValue = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const captureDateLabel = value => value ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' }).format(new Date(value + 'T12:00:00')) : '';
   const captureDateShort = value => { if (!value) return ''; const [year, month, day] = value.split('-'); return `${day}/${month}/${year}`; };
-  let postImage = '', postImageAudit = null, postImagePending = null, postLastFocus = null, editingPostId = null;
+  let postImage = '', postImageHash = '', postImageAudit = null, postImagePending = null, postLastFocus = null, editingPostId = null;
   const POST_W = 720, POST_H = 900; // padrão vertical 4:5 para todas as publicações
   // Aprovação automática: foto com metadados (data original), sem sinais de captura de tela e dentro do prazo
   const PHOTO_MAX_DAYS = 5;
@@ -4993,6 +5012,51 @@ startupDone = true;
     return { block: `Esta foto parece ser de um peixe que você já enviou (a outra foi tirada às ${clockOf(rows[0].captureTime)}, ${Math.round(Math.abs(rows[0].captureTime - t) / 1000)} s antes ou depois). Escolha outra foto.` };
   };
   const clockOf = ts => { const d = new Date(ts), z = n => String(n).padStart(2, '0'); return `${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
+  /* ===== Impressão digital da imagem (pHash de 64 bits) =====
+     Código curto que continua quase igual mesmo se a foto for recomprimida, reduzida ou levemente recortada. Fica na publicação (phash) com 4 faixas de 16 bits (pband);
+     duas fotos com até 3 bits de diferença sempre dividem ao menos uma faixa, então uma única consulta (array-contains-any) acha as candidatas. */
+  const FP_MAX_DIST = 3, FP_OK = /^[0-9a-f]{16}$/;
+  const imageFingerprint = src => new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let w = img.naturalWidth, h = img.naturalHeight, cur = img; if (!w || !h) return resolve('');
+        while (w >= 128 && h >= 128) { // reduz pela metade em etapas: o mesmo código em tamanhos diferentes
+          const nw = Math.ceil(w / 2), nh = Math.ceil(h / 2), c = document.createElement('canvas'); c.width = nw; c.height = nh;
+          c.getContext('2d').drawImage(cur, 0, 0, nw, nh); cur = c; w = nw; h = nh;
+        }
+        const N = 32, c = document.createElement('canvas'); c.width = N; c.height = N;
+        const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(cur, 0, 0, N, N);
+        const d = g.getImageData(0, 0, N, N).data, px = new Float64Array(N * N);
+        for (let i = 0; i < N * N; i++) px[i] = d[i * 4] * .299 + d[i * 4 + 1] * .587 + d[i * 4 + 2] * .114;
+        // transformada de cosseno (DCT): só as 8×8 frequências mais baixas, que carregam a forma geral da imagem
+        const cos = []; for (let u = 0; u < 8; u++) { cos[u] = []; for (let x = 0; x < N; x++) cos[u][x] = Math.cos((2 * x + 1) * u * Math.PI / (2 * N)); }
+        const rows = []; for (let y = 0; y < N; y++) { rows[y] = []; for (let u = 0; u < 8; u++) { let t = 0; for (let x = 0; x < N; x++) t += px[y * N + x] * cos[u][x]; rows[y][u] = t; } }
+        const co = []; for (let v = 0; v < 8; v++) for (let u = 0; u < 8; u++) { let t = 0; for (let y = 0; y < N; y++) t += rows[y][u] * cos[v][y]; co.push(t); }
+        const sorted = co.slice(1).sort((a, b) => a - b), med = (sorted[30] + sorted[31]) / 2;
+        let hex = ''; for (let i = 0; i < 64; i += 4) { let n = 0; for (let k = 0; k < 4; k++) n = n * 2 + (i + k > 0 && co[i + k] > med ? 1 : 0); hex += n.toString(16); }
+        resolve(hex);
+      } catch (_) { resolve(''); }
+    };
+    img.onerror = () => resolve(''); img.src = src;
+  });
+  const fpBands = hex => [0, 1, 2, 3].map(i => i + hex.slice(i * 4, i * 4 + 4));
+  const fpDistance = (a, b) => { let n = 0; for (let i = 0; i < 16; i++) { let x = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (x) { n += x & 1; x >>= 1; } } return n; };
+  // Foto já publicada (por qualquer membro, em qualquer data)? Não consulta nada quando o código não pôde ser calculado.
+  const fingerprintCheck = async (src, excludeId) => {
+    const hash = await imageFingerprint(src);
+    if (!FP_OK.test(hash)) return {};
+    let rows = [];
+    try { rows = await fb.postsByPhash(fpBands(hash)); }
+    catch (e) { console.warn('Verificação da impressão digital indisponível', e && (e.code || e.message)); return { hash, failed: (e && (e.code || e.message)) || 'erro' }; }
+    const hit = rows.filter(o => o.id !== excludeId && o.status !== 'rejected' && FP_OK.test(String(o.phash || '')) && fpDistance(hash, o.phash) <= FP_MAX_DIST)
+      .sort((a, b) => fpDistance(hash, a.phash) - fpDistance(hash, b.phash))[0];
+    if (!hit) return { hash };
+    const when = hit.created ? new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(hit.created) : '';
+    return { hash, block: hit.user === currentUser()
+      ? `Esta foto já foi publicada por você${when ? ' em ' + when : ''}. Cada foto só pode ser publicada uma vez: escolha outra foto.`
+      : 'Esta foto já foi publicada no Ajing Game por outro membro. Cada foto só pode ser publicada uma vez: escolha outra foto.' };
+  };
   const similarReason = (m, willBePending) => `${m.samePhoto ? 'Esta foto parece ser a mesma de outra publicação sua' : 'Esta foto parece ser do mesmo peixe de outra publicação sua'} (foto tirada às ${clockOf(m.captureTime)}). Ela foi publicada, mas ${willBePending ? 'não pontua automaticamente: aguarda a validação de um administrador.' : 'não pontuará.'}`;
   const auditEligible = a => !!(a && !a.dateUnverified && a.imageTime > 0 && !a.oldImageDate && !a.possibleScreenshot);
   const autoRejectReason = (audit, captureDate) => {
@@ -5165,7 +5229,7 @@ startupDone = true;
   pcropStage.addEventListener('wheel', e => { if (!pcrop) return; e.preventDefault(); const pt = pcPoint(e); pcZoomTo((pcrop.scale / pcrop.minScale) * Math.exp(-e.deltaY * .0015), pt.x, pt.y); }, { passive: false });
   const readFileURL = file => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result || '')); r.onerror = reject; r.readAsDataURL(file); });
   const setPostImage = src => {
-    postImage = src || '';
+    postImage = src || ''; postImageHash = '';
     postPreview.hidden = !postImage; dropEmpty.hidden = !!postImage; $('changePhoto').hidden = !postImage;
     if (postImage) postPreview.src = postImage; else postPreview.removeAttribute('src');
   };
@@ -5179,7 +5243,10 @@ startupDone = true;
       const repeated = await repeatedPhotoCheck(audit, editingPostId || '');
       if (repeated.block) { postError.textContent = repeated.block; if (!editingPostId) showPostModal(); return; }
       if (repeated.failed) showToast(`<div><b>Verificação de foto repetida indisponível</b><small>Não foi possível conferir agora (${esc(String(repeated.failed))}). A publicação segue normalmente.</small></div>`);
-      setPostImage(src); postImageAudit = audit;
+      const fp = await fingerprintCheck(src, editingPostId || '');
+      if (fp.block) { postError.textContent = fp.block; if (!editingPostId) showPostModal(); return; }
+      if (fp.failed) showToast(`<div><b>Verificação de foto repetida indisponível</b><small>Não foi possível conferir agora (${esc(String(fp.failed))}). A publicação segue normalmente.</small></div>`);
+      setPostImage(src); postImageAudit = audit; postImageHash = fp.hash || '';
       const original = editingPostId && posts.find(p => p.id === editingPostId);
       const detectedCaptureDate = audit.imageTime > 0 && !audit.oldImageDate ? localDateValue(new Date(audit.imageTime)) : localDateValue(new Date());
       setAutoNoScoreLock(!!autoRejectReason(audit, original ? original.captureDate : detectedCaptureDate));
@@ -5937,7 +6004,7 @@ startupDone = true;
     const today = new Date(), captureDate = editingPostId ? (posts.find(p => p.id === editingPostId)?.captureDate || localDateValue(today)) : localDateValue(today);
     // Como no Instagram: a janela fecha na hora, o feed volta e uma linha fina no topo mostra o envio em segundo plano
     const noScore = $('postNoScore').checked;
-    const job = { editId: editingPostId, image: postImage, audit: postImageAudit, origPhoto: editOriginalPhoto, caption: postCaption.value.trim().slice(0, 150), size };
+    const job = { editId: editingPostId, image: postImage, hash: postImageHash, audit: postImageAudit, origPhoto: editOriginalPhoto, caption: postCaption.value.trim().slice(0, 150), size };
     closePostModal(false);
     if (!job.editId) { showTab('social'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     topProgress.start();
@@ -5954,6 +6021,8 @@ startupDone = true;
         if (speciesChanged) { updated.speciesId = sp.id; updated.speciesName = sp.name; updated.points = sp.points; }
         // hora da foto (metadados) acompanha a foto nova; tamanho informado pelo pescador
         if (photoChanged) { const ct = captureTimeOf(job.audit); if (ct) updated.captureTime = ct; else delete updated.captureTime; }
+        // impressão digital acompanha a foto nova (a antiga deixa de valer)
+        if (photoChanged) { if (FP_OK.test(job.hash || '')) { updated.phash = job.hash; updated.pband = fpBands(job.hash); } else { delete updated.phash; delete updated.pband; } }
         if (job.size) updated.size = job.size; else delete updated.size;
         // Só a troca de espécie exige aprovação manual. Outros campos mantêm o status;
         // uma foto inválida pode ser desclassificada automaticamente.
@@ -5991,7 +6060,7 @@ startupDone = true;
         if (eligible && shotAt) similar = similarCatchOf(nearby, sp.id, shotAt, '');
         const autoOk = eligible && !similar;
         autoApproved = autoOk;
-        const base = { id: uid(), user: currentUser(), speciesId: sp.id, speciesName: sp.name, points: sp.points, place, ...(munCode ? { mun: munCode } : {}), captureDate: shotDate, ...(captureTimeOf(job.audit) ? { captureTime: captureTimeOf(job.audit) } : {}), ...(job.size ? { size: job.size } : {}), caption: job.caption, photoV: 1, created: now };
+        const base = { id: uid(), user: currentUser(), speciesId: sp.id, speciesName: sp.name, points: sp.points, place, ...(munCode ? { mun: munCode } : {}), captureDate: shotDate, ...(captureTimeOf(job.audit) ? { captureTime: captureTimeOf(job.audit) } : {}), ...(FP_OK.test(job.hash || '') ? { phash: job.hash, pband: fpBands(job.hash) } : {}), ...(job.size ? { size: job.size } : {}), caption: job.caption, photoV: 1, created: now };
         const auditData = job.audit || { fileType: '', fileSize: 0, imageDate: '', imageTime: 0, software: '', possibleScreenshot: false, oldImageDate: false, dateUnverified: true }, media = { full: job.image, thumb: await makeThumb(job.image) };
         try { await postsDB.create({ ...base, status: noScore || autoRejectedReason ? 'unscored' : autoOk ? 'approved' : 'pending', ...(autoOk ? { reviewed: now, reviewer: 'auto' } : {}) }, auditData, media); }
         catch (e) {
@@ -6023,6 +6092,61 @@ startupDone = true;
       if (!postModal.classList.contains('open')) { editingPostId = job.editId; showPostModal(); postError.textContent = msg; }
       else showToast(`<div><b>Falha no envio</b><small>${esc(msg)}</small></div>`);
     }
+  });
+
+  /* ===== TEMPORÁRIO: impressões digitais das fotos antigas e busca de fotos repetidas entre membros. Remover depois. ===== */
+  const fpPostSrc = async p => { if (p.photo) return safeImageSrc(p.photo); const d = await postsDB.media(p.id, p.photoV || 1, 'thumb'); return d ? safeImageSrc(d) : ''; };
+  const fpLoadPosts = async out => {
+    try { await fb.ensureDeferred(); await loadPosts(); return true; } catch (_) { out.textContent = 'Não foi possível carregar as publicações. Tente de novo.'; return false; }
+  };
+  const runFpBackfill = async () => {
+    if (!isAdmin()) return;
+    const fill = $('fpFillBtn'), scan = $('fpScanBtn'), out = $('fpResult'); fill.disabled = scan.disabled = true; out.textContent = 'Carregando publicações…';
+    if (!await fpLoadPosts(out)) { fill.disabled = scan.disabled = false; return; }
+    const todo = posts.filter(p => p.status !== 'rejected' && !FP_OK.test(String(p.phash || '')));
+    let done = 0, failed = 0, saved = 0, batch = [];
+    const flush = async () => { if (!batch.length) return; const part = batch.splice(0); try { await fb.backfillPhash(part); saved += part.length; } catch (e) { failed += part.length; console.warn('Gravar impressões:', e && (e.code || e.message)); } };
+    for (let i = 0; i < todo.length; i += 4) {
+      await Promise.all(todo.slice(i, i + 4).map(async p => {
+        try { const src = await fpPostSrc(p), h = src ? await imageFingerprint(src) : ''; if (FP_OK.test(h)) batch.push({ id: p.id, phash: h, pband: fpBands(h) }); else failed++; } catch (_) { failed++; }
+        done++;
+      }));
+      if (batch.length >= 100) await flush();
+      out.textContent = `Gerando impressões… ${done} de ${todo.length}`;
+    }
+    await flush();
+    out.innerHTML = `<p class="hint">${todo.length ? `${saved} de ${todo.length} publicações receberam a impressão digital${failed ? `; ${failed} não puderam ser processadas (foto indisponível)` : ''}.` : 'Todas as publicações já têm a impressão digital.'} Agora use o botão 2 para procurar fotos repetidas.</p>`;
+    fill.disabled = scan.disabled = false;
+  };
+  const runFpScan = async () => {
+    if (!isAdmin()) return;
+    const fill = $('fpFillBtn'), scan = $('fpScanBtn'), out = $('fpResult'); fill.disabled = scan.disabled = true; if (!out.children.length) out.textContent = 'Verificando…';
+    if (!await fpLoadPosts(out)) { fill.disabled = scan.disabled = false; return; }
+    const live = posts.filter(p => p.status !== 'rejected'), list = live.filter(p => FP_OK.test(String(p.phash || ''))), missing = live.length - list.length;
+    const parent = list.map((_, i) => i), find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (fpDistance(list[i].phash, list[j].phash) <= FP_MAX_DIST) parent[find(j)] = find(i);
+    const clusters = new Map(); list.forEach((p, i) => { const r = find(i); if (!clusters.has(r)) clusters.set(r, []); clusters.get(r).push(p); });
+    const groups = [...clusters.values()].filter(g => g.length > 1).map(g => g.sort((a, b) => postedAt(a) - postedAt(b))).sort((a, b) => b.length - a.length);
+    const statusLabel = { approved: 'aprovada', pending: 'aguardando validação', unscored: 'sem pontuar' };
+    const itemHtml = (p, first) => `<div style="flex:1 1 140px;max-width:260px;display:flex;flex-direction:column;gap:6px">
+        <button class="post-review-thumb" type="button" data-fp-open="${esc(p.id)}" style="width:100%;height:auto;aspect-ratio:4/5" aria-label="Ampliar a foto de ${esc(p.speciesName)}"><img ${postImgAttrs(p, 'thumb')} alt="Foto de ${esc(p.speciesName)}"></button>
+        <b style="font-size:.9rem">${esc(displayName(p.user))}</b>
+        <small>${esc(p.speciesName)}${p.captureTime ? ` · foto às ${clockOf(p.captureTime)} de ${captureDateLabel(p.captureDate)}` : ` · ${captureDateLabel(p.captureDate)}`}</small>
+        <small>${first ? '<b>Publicada primeiro</b>' : '<b>Publicada depois</b>'} em ${fmtShort(postedAt(p))} · ${statusLabel[p.status] || esc(p.status)}</small>
+        <button class="btn btn-danger" type="button" data-fp-del="${esc(p.id)}">Excluir esta</button>
+      </div>`;
+    out.innerHTML = `<p class="hint">${list.length} publicações comparadas${missing ? `; ${missing} ainda sem impressão digital (use o botão 1)` : ''}. ${groups.length ? `${groups.length} grupo(s) de fotos iguais ou muito parecidas. Toque na foto para ampliar; você decide quais excluir.` : 'Nenhuma foto repetida encontrada.'}</p>` +
+      groups.map(g => `<div style="border:1px solid var(--line);border-radius:8px;padding:12px;margin:0 0 12px"><p style="margin:0 0 10px"><b>${g.length} publicações com a mesma foto</b>${new Set(g.map(p => p.user)).size > 1 ? ' · membros diferentes' : ' · mesmo membro'}</p><div style="display:flex;flex-wrap:wrap;gap:12px">${g.map((p, i) => itemHtml(p, i === 0)).join('')}</div></div>`).join('');
+    fill.disabled = scan.disabled = false;
+  };
+  $('fpFillBtn').addEventListener('click', runFpBackfill);
+  $('fpScanBtn').addEventListener('click', runFpScan);
+  $('fpResult').addEventListener('click', async e => {
+    if (!isAdmin()) return;
+    const open = e.target.closest('[data-fp-open]'); if (open) { openPostView(open.dataset.fpOpen); return; }
+    const del = e.target.closest('[data-fp-del]'); if (!del) return;
+    del.disabled = true;
+    try { await deletePostAction(del.dataset.fpDel); } finally { await runFpScan(); }
   });
 
   /* ===== Ranking (pontuação e quantidade) ===== */
