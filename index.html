@@ -2693,14 +2693,6 @@ body:has(#membersPage:not([hidden])){overscroll-behavior-y:contain}
               <section data-req-panel="posts">
                 <h4 class="req-title">Aguardando validação</h4>
                 <p class="box-desc">As publicações aparecem no feed assim que são enviadas e só somam pontos no ranking depois de aprovadas. As publicadas como “sem pontuar” não passam por aqui.</p>
-                <!-- TEMPORÁRIO: impressões digitais das fotos antigas e busca de fotos repetidas entre membros. Remover depois que o dono confirmar (este bloco, a função runFpBackfill/runFpScan e os ouvintes fpFillBtn/fpScanBtn/fpResult). -->
-                <div class="fp-tools" id="fpBox" style="margin:0 0 14px">
-                  <div style="display:flex;flex-wrap:wrap;gap:8px">
-                    <button class="btn btn-ghost" type="button" id="fpFillBtn">1. Gerar impressões das fotos antigas (temporário)</button>
-                    <button class="btn btn-ghost" type="button" id="fpScanBtn">2. Procurar fotos repetidas entre membros (temporário)</button>
-                  </div>
-                  <div id="fpResult" aria-live="polite" style="margin-top:10px"></div>
-                </div>
                 <ul class="admin-list req-list req-queue" id="postReviewList"></ul>
                 <h4 class="req-title">Histórico de postagens analisadas</h4>
                 <div class="hist-tools" data-hist="posts"><label class="feed-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input type="search" data-hist-q placeholder="Buscar por membro, espécie ou local" aria-label="Buscar por membro, espécie ou local"></label><select data-hist-st aria-label="Filtrar por resultado"><option value="all">Todas</option><option value="approved">Aprovadas</option><option value="rejected">Recusadas</option></select><span class="hist-count" id="postHistCount" aria-live="polite"></span></div>
@@ -4020,12 +4012,6 @@ const fb = {
   postsByPhash: async bands => {
     const snap = await getDocs(query(fsCol(fdb, 'posts'), where('pband', 'array-contains-any', bands)));
     return snap.docs.map(d => { const x = d.data(); return { id: d.id, user: x.user, status: x.status, phash: x.phash, created: x.created }; });
-  },
-  // Ferramenta temporária do administrador: grava a impressão digital nas publicações antigas
-  backfillPhash: async entries => {
-    const batch = writeBatch(fdb);
-    entries.forEach(e => batch.update(fsDoc(fdb, 'posts', e.id), { phash: e.phash, pband: e.pband }));
-    await batch.commit();
   },
   discardAccount: async () => { const u = fbAuth.currentUser; if (u) await u.delete(); },
   submitMemberApplication: async (uid, data) => {
@@ -6092,61 +6078,6 @@ startupDone = true;
       if (!postModal.classList.contains('open')) { editingPostId = job.editId; showPostModal(); postError.textContent = msg; }
       else showToast(`<div><b>Falha no envio</b><small>${esc(msg)}</small></div>`);
     }
-  });
-
-  /* ===== TEMPORÁRIO: impressões digitais das fotos antigas e busca de fotos repetidas entre membros. Remover depois. ===== */
-  const fpPostSrc = async p => { if (p.photo) return safeImageSrc(p.photo); const d = await postsDB.media(p.id, p.photoV || 1, 'thumb'); return d ? safeImageSrc(d) : ''; };
-  const fpLoadPosts = async out => {
-    try { await fb.ensureDeferred(); await loadPosts(); return true; } catch (_) { out.textContent = 'Não foi possível carregar as publicações. Tente de novo.'; return false; }
-  };
-  const runFpBackfill = async () => {
-    if (!isAdmin()) return;
-    const fill = $('fpFillBtn'), scan = $('fpScanBtn'), out = $('fpResult'); fill.disabled = scan.disabled = true; out.textContent = 'Carregando publicações…';
-    if (!await fpLoadPosts(out)) { fill.disabled = scan.disabled = false; return; }
-    const todo = posts.filter(p => p.status !== 'rejected' && !FP_OK.test(String(p.phash || '')));
-    let done = 0, failed = 0, saved = 0, batch = [];
-    const flush = async () => { if (!batch.length) return; const part = batch.splice(0); try { await fb.backfillPhash(part); saved += part.length; } catch (e) { failed += part.length; console.warn('Gravar impressões:', e && (e.code || e.message)); } };
-    for (let i = 0; i < todo.length; i += 4) {
-      await Promise.all(todo.slice(i, i + 4).map(async p => {
-        try { const src = await fpPostSrc(p), h = src ? await imageFingerprint(src) : ''; if (FP_OK.test(h)) batch.push({ id: p.id, phash: h, pband: fpBands(h) }); else failed++; } catch (_) { failed++; }
-        done++;
-      }));
-      if (batch.length >= 100) await flush();
-      out.textContent = `Gerando impressões… ${done} de ${todo.length}`;
-    }
-    await flush();
-    out.innerHTML = `<p class="hint">${todo.length ? `${saved} de ${todo.length} publicações receberam a impressão digital${failed ? `; ${failed} não puderam ser processadas (foto indisponível)` : ''}.` : 'Todas as publicações já têm a impressão digital.'} Agora use o botão 2 para procurar fotos repetidas.</p>`;
-    fill.disabled = scan.disabled = false;
-  };
-  const runFpScan = async () => {
-    if (!isAdmin()) return;
-    const fill = $('fpFillBtn'), scan = $('fpScanBtn'), out = $('fpResult'); fill.disabled = scan.disabled = true; if (!out.children.length) out.textContent = 'Verificando…';
-    if (!await fpLoadPosts(out)) { fill.disabled = scan.disabled = false; return; }
-    const live = posts.filter(p => p.status !== 'rejected'), list = live.filter(p => FP_OK.test(String(p.phash || ''))), missing = live.length - list.length;
-    const parent = list.map((_, i) => i), find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (fpDistance(list[i].phash, list[j].phash) <= FP_MAX_DIST) parent[find(j)] = find(i);
-    const clusters = new Map(); list.forEach((p, i) => { const r = find(i); if (!clusters.has(r)) clusters.set(r, []); clusters.get(r).push(p); });
-    const groups = [...clusters.values()].filter(g => g.length > 1).map(g => g.sort((a, b) => postedAt(a) - postedAt(b))).sort((a, b) => b.length - a.length);
-    const statusLabel = { approved: 'aprovada', pending: 'aguardando validação', unscored: 'sem pontuar' };
-    const itemHtml = (p, first) => `<div style="flex:1 1 140px;max-width:260px;display:flex;flex-direction:column;gap:6px">
-        <button class="post-review-thumb" type="button" data-fp-open="${esc(p.id)}" style="width:100%;height:auto;aspect-ratio:4/5" aria-label="Ampliar a foto de ${esc(p.speciesName)}"><img ${postImgAttrs(p, 'thumb')} alt="Foto de ${esc(p.speciesName)}"></button>
-        <b style="font-size:.9rem">${esc(displayName(p.user))}</b>
-        <small>${esc(p.speciesName)}${p.captureTime ? ` · foto às ${clockOf(p.captureTime)} de ${captureDateLabel(p.captureDate)}` : ` · ${captureDateLabel(p.captureDate)}`}</small>
-        <small>${first ? '<b>Publicada primeiro</b>' : '<b>Publicada depois</b>'} em ${fmtShort(postedAt(p))} · ${statusLabel[p.status] || esc(p.status)}</small>
-        <button class="btn btn-danger" type="button" data-fp-del="${esc(p.id)}">Excluir esta</button>
-      </div>`;
-    out.innerHTML = `<p class="hint">${list.length} publicações comparadas${missing ? `; ${missing} ainda sem impressão digital (use o botão 1)` : ''}. ${groups.length ? `${groups.length} grupo(s) de fotos iguais ou muito parecidas. Toque na foto para ampliar; você decide quais excluir.` : 'Nenhuma foto repetida encontrada.'}</p>` +
-      groups.map(g => `<div style="border:1px solid var(--line);border-radius:8px;padding:12px;margin:0 0 12px"><p style="margin:0 0 10px"><b>${g.length} publicações com a mesma foto</b>${new Set(g.map(p => p.user)).size > 1 ? ' · membros diferentes' : ' · mesmo membro'}</p><div style="display:flex;flex-wrap:wrap;gap:12px">${g.map((p, i) => itemHtml(p, i === 0)).join('')}</div></div>`).join('');
-    fill.disabled = scan.disabled = false;
-  };
-  $('fpFillBtn').addEventListener('click', runFpBackfill);
-  $('fpScanBtn').addEventListener('click', runFpScan);
-  $('fpResult').addEventListener('click', async e => {
-    if (!isAdmin()) return;
-    const open = e.target.closest('[data-fp-open]'); if (open) { openPostView(open.dataset.fpOpen); return; }
-    const del = e.target.closest('[data-fp-del]'); if (!del) return;
-    del.disabled = true;
-    try { await deletePostAction(del.dataset.fpDel); } finally { await runFpScan(); }
   });
 
   /* ===== Ranking (pontuação e quantidade) ===== */
